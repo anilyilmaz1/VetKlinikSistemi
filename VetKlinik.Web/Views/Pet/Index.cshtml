@@ -67,11 +67,20 @@ else
                         </ul>
                     </div>
 
-                    <div class="card-footer bg-white border-top-0 d-flex justify-content-between">
-                        <a asp-action="Edit" asp-route-id="@pet.Id" class="btn btn-outline-primary btn-sm">Düzenle</a>
-                        <form asp-action="Delete" asp-route-id="@pet.Id" method="post" onsubmit="return confirm('@pet.Name kaydını silmek istediğinize emin misiniz?');">
-                            <button type="submit" class="btn btn-outline-danger btn-sm">Sil</button>
-                        </form>
+                    <div class="card-footer bg-white border-top-0 pt-0">
+                        <div class="d-grid gap-2">
+                            <a asp-action="Details" asp-route-id="@pet.Id" class="btn btn-primary btn-sm">
+                                Aşı Karnesi & Muayene Geçmişi
+                            </a>
+                            <div class="d-flex justify-content-between gap-2">
+                                <a asp-action="Edit" asp-route-id="@pet.Id" class="btn btn-outline-secondary btn-sm flex-grow-1">Düzenle</a>
+                                <form asp-action="Delete" asp-route-id="@pet.Id" method="post"
+                                      onsubmit="return confirm('@pet.Name kaydını silmek istediğinize emin misiniz?');">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Sil</button>
+                                </form>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>

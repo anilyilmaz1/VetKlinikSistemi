@@ -37,6 +37,34 @@ public class PetController : Controller
         return View(pets);
     }
 
+    // GET: /Pet/Details/5 (Aşı Karnesi ve Muayene Geçmişi)
+    [HttpGet]
+    public async Task<IActionResult> Details(int id)
+    {
+        var userId = _userManager.GetUserId(User);
+        var pet = await _context.Pets
+            .FirstOrDefaultAsync(p => p.Id == id && p.OwnerId == userId);
+
+        if (pet == null)
+            return NotFound();
+
+        ViewBag.VaccinationRecords = await _context.VaccinationRecords
+            .Include(vr => vr.Veterinarian)
+            .Where(vr => vr.PetId == pet.Id)
+            .OrderByDescending(vr => vr.AdministeredDate)
+            .ToListAsync();
+
+        ViewBag.Appointments = await _context.Appointments
+            .Include(a => a.Veterinarian)
+            .Include(a => a.VetService)
+            .Where(a => a.PetId == pet.Id)
+            .OrderByDescending(a => a.AppointmentDate)
+            .ThenByDescending(a => a.StartTime)
+            .ToListAsync();
+
+        return View(pet);
+    }
+
     // GET: /Pet/Create
     [HttpGet]
     public IActionResult Create()

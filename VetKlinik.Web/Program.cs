@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using VetKlinik.Web.Data;
+using VetKlinik.Web.Mcp;
 using VetKlinik.Web.Models.Entities;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -33,6 +34,11 @@ builder.Services.ConfigureApplicationCookie(options =>
 
 builder.Services.AddControllersWithViews();
 
+// MCP Sunucusu ve Klinik Yapay Zekâ Araçları Kaydı
+builder.Services.AddMcpServer()
+    .WithHttpTransport()
+    .WithTools<ClinicMcpTools>();
+
 var app = builder.Build();
 
 // Veritabanı Migration ve Başlangıç Verileri (Admin + Örnek Kayıtlar)
@@ -51,6 +57,9 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapStaticAssets();
+
+// MCP Uç Noktası (http://localhost:5129/mcp)
+app.MapMcp("/mcp");
 
 app.MapControllerRoute(
     name: "default",

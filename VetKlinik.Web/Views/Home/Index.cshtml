@@ -7,109 +7,157 @@
     var veterinarians = ViewBag.Veterinarians as List<Veterinarian> ?? new List<Veterinarian>();
 }
 
-<!-- Hero / Tanıtım Alanı -->
-<div class="p-4 p-md-5 mb-4 rounded-3 bg-primary text-white shadow-sm">
-    <div class="row align-items-center">
-        <div class="col-lg-8">
-            <span class="badge bg-light text-primary mb-2">Online Randevu & Sağlık Takip Sistemi</span>
-            <h1 class="display-5 fw-bold">@(Model?.Name ?? "Veteriner Kliniği")</h1>
-            <p class="lead mb-4">
-                Evcil dostlarınızın muayene, aşılama ve bakım süreçlerini uzman veteriner hekim kadromuzla güvenle takip edin; saniyeler içinde online randevunuzu oluşturun.
+<!-- Üst Klinik Özeti ve Çalışma Bilgileri -->
+<section class="overview-grid mb-5">
+    <div class="surface-panel d-flex flex-column justify-content-between gap-4">
+        <div class="d-grid gap-3" style="max-width: 680px;">
+            <div>
+                <span class="ui-chip accent">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    Online Randevu &amp; Sağlık Takibi Aktif
+                </span>
+            </div>
+
+            <h1 class="page-heading">@(Model?.Name ?? "Sakarya Minik Dostlar Veteriner Kliniği")</h1>
+
+            <p class="mb-0" style="color: var(--text-2); max-width: 60ch;">
+                Evcil dostlarınızın muayene, aşılama ve klinik bakım süreçlerini uzman hekim kadromuzla tek panelden takip edin; çalışma saatleri içinde çakışmasız online randevunuzu oluşturun.
             </p>
-            <div class="d-flex flex-wrap gap-2">
-                @if (User.Identity != null && User.Identity.IsAuthenticated)
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-2 pt-2">
+            @if (User.Identity != null && User.Identity.IsAuthenticated)
+            {
+                if (User.IsInRole("Admin"))
                 {
-                    if (User.IsInRole("Admin"))
-                    {
-                        <a asp-controller="Admin" asp-action="Index" class="btn btn-light btn-lg fw-semibold text-primary">Admin Paneline Git</a>
-                    }
-                    else if (User.IsInRole("Veterinarian"))
-                    {
-                        <a asp-controller="VetPanel" asp-action="Index" class="btn btn-light btn-lg fw-semibold text-primary">Hekim Paneline Git</a>
-                    }
-                    else
-                    {
-                        <a asp-controller="Appointment" asp-action="Create" class="btn btn-light btn-lg fw-semibold text-primary">+ Hemen Randevu Al</a>
-                        <a asp-controller="Pet" asp-action="Index" class="btn btn-outline-light btn-lg">Evcil Hayvanlarım</a>
-                    }
+                    <a asp-controller="Admin" asp-action="Index" class="ui-btn-primary">
+                        Yönetim Paneline Git
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M5 12h14M13 6l6 6-6 6" />
+                        </svg>
+                    </a>
+                }
+                else if (User.IsInRole("Veterinarian"))
+                {
+                    <a asp-controller="VetPanel" asp-action="Index" class="ui-btn-primary">
+                        Hekim Paneline Git
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M5 12h14M13 6l6 6-6 6" />
+                        </svg>
+                    </a>
                 }
                 else
                 {
-                    <a asp-area="Identity" asp-page="/Account/Register" class="btn btn-light btn-lg fw-semibold text-primary">Üye Ol & Randevu Al</a>
-                    <a asp-area="Identity" asp-page="/Account/Login" class="btn btn-outline-light btn-lg">Giriş Yap</a>
+                    <a asp-controller="Appointment" asp-action="Create" class="ui-btn-primary">
+                        Randevu Al
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M5 12h14M13 6l6 6-6 6" />
+                        </svg>
+                    </a>
+                    <a asp-controller="Pet" asp-action="Index" class="ui-btn-ghost ui-btn-ghost-lg">Evcil Hayvanlarım</a>
                 }
-            </div>
-        </div>
-        <div class="col-lg-4 mt-4 mt-lg-0">
-            <div class="card text-dark border-0 shadow-sm">
-                <div class="card-body">
-                    <h5 class="fw-bold text-primary mb-3">Klinik & Çalışma Bilgileri</h5>
-                    @if (Model != null)
-                    {
-                        <ul class="list-unstyled mb-0 small">
-                            <li class="mb-2">
-                                <strong>Çalışma Saatleri:</strong><br />
-                                <span class="badge bg-success-subtle text-success border border-success-subtle fs-6 mt-1">
-                                    @Model.OpeningTime.ToString(@"hh\:mm") - @Model.ClosingTime.ToString(@"hh\:mm")
-                                </span>
-                            </li>
-                            <li class="mb-2">
-                                <strong>Adres:</strong><br />
-                                <span class="text-muted">@Model.Address</span>
-                            </li>
-                            <li>
-                                <strong>Telefon:</strong><br />
-                                <span class="text-muted">@Model.Phone</span>
-                            </li>
-                        </ul>
-                    }
-                    else
-                    {
-                        <p class="text-muted small mb-0">Klinik iletişim bilgileri yakında güncellenecektir.</p>
-                    }
-                </div>
-            </div>
+            }
+            else
+            {
+                <a asp-controller="Account" asp-action="Register" class="ui-btn-primary">
+                    Üye Ol &amp; Randevu Al
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M5 12h14M13 6l6 6-6 6" />
+                    </svg>
+                </a>
+            }
         </div>
     </div>
-</div>
 
-<!-- Hizmetler ve Fiyat Listesi -->
-<section class="mb-5">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <div>
-            <h3 class="fw-bold mb-0">Hizmetlerimiz & Fiyat Listesi</h3>
-            <p class="text-muted small mb-0">Kliniğimizde sunulan veterinerlik hizmetleri, ortalama süreleri ve güncel ücretleri</p>
+    <aside class="surface-panel d-flex flex-column justify-content-between gap-3">
+        <div class="d-flex justify-content-between align-items-center">
+            <h2 class="section-heading">Klinik &amp; Çalışma Bilgileri</h2>
+            @if (Model != null)
+            {
+                <span class="ui-chip accent tabular">
+                    @Model.OpeningTime.ToString(@"hh\:mm") – @Model.ClosingTime.ToString(@"hh\:mm")
+                </span>
+            }
         </div>
-        <span class="badge bg-primary-subtle text-primary border border-primary-subtle">@services.Count Hizmet</span>
+
+        @if (Model != null)
+        {
+            <div class="surface-inset kv-list">
+                <div class="kv-row">
+                    <span class="kv-label">Çalışma Saatleri</span>
+                    <span class="kv-value tabular">Pazartesi – Cumartesi, @Model.OpeningTime.ToString(@"hh\:mm") – @Model.ClosingTime.ToString(@"hh\:mm")</span>
+                </div>
+                <div class="kv-row">
+                    <span class="kv-label">Adres</span>
+                    <span class="kv-value">@Model.Address</span>
+                </div>
+                <div class="kv-row">
+                    <span class="kv-label">Telefon</span>
+                    <span class="kv-value tabular">@Model.Phone</span>
+                </div>
+            </div>
+        }
+        else
+        {
+            <div class="surface-inset muted-sub">Klinik iletişim bilgileri yakında güncellenecektir.</div>
+        }
+    </aside>
+</section>
+
+<!-- Hizmetlerimiz ve Fiyat Listesi (Satır Düzeni) -->
+<section class="mb-5">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+        <div>
+            <h2 class="section-heading">Hizmetlerimiz &amp; Fiyat Listesi</h2>
+            <p class="muted-sub mb-0 mt-1">Kliniğimizde sunulan veterinerlik hizmetleri, ortalama süreleri ve güncel ücretleri</p>
+        </div>
+        <span class="ui-chip tabular">@services.Count Hizmet</span>
     </div>
 
     @if (!services.Any())
     {
-        <div class="alert alert-light border text-muted">Henüz tanımlanmış hizmet bulunmamaktadır.</div>
+        <div class="surface-panel muted-sub">Henüz tanımlanmış hizmet bulunmamaktadır.</div>
     }
     else
     {
-        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
+        <div class="rows-container">
+            <div class="rows-header">
+                <span>Hizmet Adı ve Açıklama</span>
+                <span class="text-md-end">Tahmini Süre</span>
+                <span class="text-md-end">Ücret</span>
+                <span class="text-md-end">İşlem</span>
+            </div>
+
             @foreach (var service in services)
             {
-                <div class="col">
-                    <div class="card h-100 border-0 shadow-sm">
-                        <div class="card-body d-flex flex-column justify-content-between">
-                            <div>
-                                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                                    <h5 class="card-title fw-bold mb-0">@service.Name</h5>
-                                    <span class="badge bg-success fs-6">@service.Price.ToString("N2") ₺</span>
-                                </div>
-                                @if (!string.IsNullOrWhiteSpace(service.Description))
-                                {
-                                    <p class="card-text text-muted small">@service.Description</p>
-                                }
-                            </div>
-                            <div class="pt-2 border-top d-flex justify-content-between align-items-center small text-muted">
-                                <span>Tahmini Süre: <strong>@service.DurationMinutes dk</strong></span>
-                                <a asp-controller="Appointment" asp-action="Create" class="text-decoration-none fw-semibold">Randevu Al →</a>
-                            </div>
+                <div class="service-data-row">
+                    <div class="row-leading">
+                        <span class="row-icon-circle" aria-hidden="true">
+                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M20 6 9 17l-5-5" />
+                            </svg>
+                        </span>
+                        <div>
+                            <div style="font-weight: 500; color: var(--text);">@service.Name</div>
+                            @if (!string.IsNullOrWhiteSpace(service.Description))
+                            {
+                                <div class="muted-sub mt-1">@service.Description</div>
+                            }
                         </div>
+                    </div>
+
+                    <div class="text-md-end tabular" style="color: var(--text-2);">
+                        @service.DurationMinutes <span class="muted-sub">dk</span>
+                    </div>
+
+                    <div class="text-md-end tabular" style="font-weight: 600; color: var(--text);">
+                        @service.Price.ToString("N2") <span class="muted-sub">₺</span>
+                    </div>
+
+                    <div class="text-md-end">
+                        <a asp-controller="Appointment" asp-action="Create" class="ui-btn-ghost" style="height: 34px; padding: 0 14px; font-size: var(--size-1);">
+                            Randevu Al
+                        </a>
                     </div>
                 </div>
             }
@@ -118,52 +166,50 @@
 </section>
 
 <!-- Veteriner Hekim Kadromuz -->
-<section class="mb-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
+<section class="mb-3">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
         <div>
-            <h3 class="fw-bold mb-0">Veteriner Hekim Kadromuz</h3>
-            <p class="text-muted small mb-0">Alanında uzman hekimlerimiz ve ilgilendikleri branşlar</p>
+            <h2 class="section-heading">Veteriner Hekim Kadromuz</h2>
+            <p class="muted-sub mb-0 mt-1">Alanında uzman hekimlerimiz ve ilgilendikleri klinik branşlar</p>
         </div>
-        <span class="badge bg-info-subtle text-dark border border-info-subtle">@veterinarians.Count Hekim</span>
+        <span class="ui-chip tabular">@veterinarians.Count Hekim</span>
     </div>
 
     @if (!veterinarians.Any())
     {
-        <div class="alert alert-light border text-muted">Henüz kayıtlı veteriner hekim bulunmamaktadır.</div>
+        <div class="surface-panel muted-sub">Henüz kayıtlı veteriner hekim bulunmamaktadır.</div>
     }
     else
     {
-        <div class="row row-cols-1 row-cols-md-2 g-4">
+        <div class="row row-cols-1 row-cols-md-2 g-3">
             @foreach (var vet in veterinarians)
             {
                 <div class="col">
-                    <div class="card h-100 border-0 shadow-sm">
-                        <div class="card-body">
-                            <div class="d-flex justify-content-between align-items-start mb-2">
-                                <div>
-                                    <h5 class="fw-bold mb-1">@vet.FullName</h5>
-                                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">@vet.Specialization</span>
-                                </div>
+                    <div class="surface-panel h-100 d-flex flex-column justify-content-between gap-3">
+                        <div>
+                            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                                <h3 class="section-heading">@vet.FullName</h3>
+                                <span class="ui-chip accent">@vet.Specialization</span>
                             </div>
 
                             @if (!string.IsNullOrWhiteSpace(vet.Bio))
                             {
-                                <p class="text-muted small mt-2 mb-3">@vet.Bio</p>
-                            }
-
-                            @if (vet.VeterinarianServices != null && vet.VeterinarianServices.Any())
-                            {
-                                <div class="small">
-                                    <strong class="d-block text-muted mb-1">Verdiği Hizmetler:</strong>
-                                    <div class="d-flex flex-wrap gap-1">
-                                        @foreach (var vs in vet.VeterinarianServices.Where(x => x.VetService != null))
-                                        {
-                                            <span class="badge bg-light text-dark border">@vs.VetService!.Name</span>
-                                        }
-                                    </div>
-                                </div>
+                                <p class="mb-0" style="color: var(--text-2); font-size: var(--size-2);">@vet.Bio</p>
                             }
                         </div>
+
+                        @if (vet.VeterinarianServices != null && vet.VeterinarianServices.Any())
+                        {
+                            <div class="surface-inset" style="padding: var(--space-3);">
+                                <div class="muted-sub mb-2">Verdiği Hizmetler</div>
+                                <div class="d-flex flex-wrap gap-1">
+                                    @foreach (var vs in vet.VeterinarianServices.Where(x => x.VetService != null))
+                                    {
+                                        <span class="ui-chip">@vs.VetService!.Name</span>
+                                    }
+                                </div>
+                            </div>
+                        }
                     </div>
                 </div>
             }

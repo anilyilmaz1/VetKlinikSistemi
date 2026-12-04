@@ -10,209 +10,211 @@
         .Any(word => word.StartsWith("Aşı", StringComparison.OrdinalIgnoreCase));
 }
 
-<div class="container py-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <h2 class="fw-bold mb-1">Muayene ve Klinik İşlemleri</h2>
-            <p class="text-muted mb-0">Randevu #@app.Id • @app.AppointmentDate.ToString("dd.MM.yyyy") (@app.StartTime.ToString(@"hh\:mm") - @app.EndTime.ToString(@"hh\:mm"))</p>
-        </div>
-        <a asp-action="Index" class="btn btn-outline-secondary">← Panele Dön</a>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h1 class="page-heading mb-1">Muayene ve Klinik İşlemleri</h1>
+        <p class="muted-sub mb-0 tabular">
+            Randevu #@app.Id &bull; @app.AppointmentDate.ToString("dd.MM.yyyy") (@app.StartTime.ToString(@"hh\:mm") – @app.EndTime.ToString(@"hh\:mm"))
+        </p>
     </div>
+    <a asp-action="Index" class="ui-btn-ghost">← Panele Dön</a>
+</div>
 
-    @if (TempData["SuccessMessage"] != null)
-    {
-        <div class="alert alert-success alert-dismissible fade show" role="alert">
-            @TempData["SuccessMessage"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    }
+@if (TempData["SuccessMessage"] != null)
+{
+    <div class="alert alert-success alert-dismissible fade show mb-4" role="alert">
+        @TempData["SuccessMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+    </div>
+}
 
-    @if (TempData["ErrorMessage"] != null)
-    {
-        <div class="alert alert-danger alert-dismissible fade show" role="alert">
-            @TempData["ErrorMessage"]
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-        </div>
-    }
+@if (TempData["ErrorMessage"] != null)
+{
+    <div class="alert alert-danger alert-dismissible fade show mb-4" role="alert">
+        @TempData["ErrorMessage"]
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+    </div>
+}
 
-    <div class="row g-4">
-        <!-- Sol Sütun: Hasta Bilgileri ve Muayene Notu -->
-        <div class="col-lg-6">
-            <div class="card border-0 shadow-sm mb-4">
-                <div class="card-header bg-white py-3">
-                    <h5 class="fw-bold mb-0">Hasta ve Randevu Bilgileri</h5>
+<div class="row g-4">
+    <!-- Sol Sütun: Hasta Bilgileri ve Hekim Muayene Notu -->
+    <div class="col-lg-6 d-grid gap-4 align-content-start">
+        <div class="surface-panel">
+            <h2 class="section-heading mb-3">Hasta ve Randevu Bilgileri</h2>
+
+            <div class="row g-3">
+                <div class="col-6">
+                    <span class="kv-label d-block">Evcil Hayvan</span>
+                    <span class="kv-value">@pet?.Name (@pet?.Species – @pet?.Breed)</span>
                 </div>
-                <div class="card-body">
-                    <div class="row g-2">
-                        <div class="col-6">
-                            <small class="text-muted d-block">Evcil Hayvan</small>
-                            <span class="fw-semibold">@pet?.Name (@pet?.Species - @pet?.Breed)</span>
-                        </div>
-                        <div class="col-6">
-                            <small class="text-muted d-block">Doğum Tarihi / Kilo</small>
-                            <span class="fw-semibold">@pet?.BirthDate.ToString("dd.MM.yyyy") • @pet?.WeightKg.ToString("0.###") kg</span>
-                        </div>
-                        <div class="col-6 mt-3">
-                            <small class="text-muted d-block">Hasta Sahibi</small>
-                            <span class="fw-semibold">@(pet?.Owner?.FullName ?? pet?.Owner?.Email)</span>
-                        </div>
-                        <div class="col-6 mt-3">
-                            <small class="text-muted d-block">Talep Edilen Hizmet</small>
-                            <span class="fw-semibold">@app.VetService?.Name (@app.Price.ToString("N2") ₺)</span>
-                        </div>
-                        <div class="col-12 mt-3">
-                            <small class="text-muted d-block">Hasta Sahibinin Şikayet / Notu</small>
-                            <div class="p-2 bg-light rounded mt-1">
-                                @(string.IsNullOrWhiteSpace(app.OwnerNotes) ? "Not girilmemiş." : app.OwnerNotes)
-                            </div>
-                        </div>
+                <div class="col-6">
+                    <span class="kv-label d-block">Doğum Tarihi / Kilo</span>
+                    <span class="kv-value tabular">@pet?.BirthDate.ToString("dd.MM.yyyy") &bull; @pet?.WeightKg.ToString("0.###") kg</span>
+                </div>
+                <div class="col-6">
+                    <span class="kv-label d-block">Hasta Sahibi</span>
+                    <span class="kv-value">@(pet?.Owner?.FullName ?? pet?.Owner?.Email)</span>
+                </div>
+                <div class="col-6">
+                    <span class="kv-label d-block">Talep Edilen Hizmet</span>
+                    <span class="kv-value tabular">@app.VetService?.Name (@app.Price.ToString("N2") ₺)</span>
+                </div>
+                <div class="col-12">
+                    <span class="kv-label d-block mb-1">Hasta Sahibinin Şikayet / Notu</span>
+                    <div class="surface-inset" style="padding: var(--space-3); font-size: var(--size-2); color: var(--text-2);">
+                        @(string.IsNullOrWhiteSpace(app.OwnerNotes) ? "Not girilmemiş." : app.OwnerNotes)
                     </div>
                 </div>
             </div>
-
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
-                    <h5 class="fw-bold mb-0">Hekim Muayene Notu</h5>
-                    @if (app.Status == AppointmentStatus.Completed)
-                    {
-                        <span class="badge bg-success">Tamamlandı</span>
-                    }
-                </div>
-                <div class="card-body">
-                    <form asp-action="CompleteExamination" method="post">
-                        @Html.AntiForgeryToken()
-                        <input type="hidden" name="appointmentId" value="@app.Id" />
-
-                        <div class="mb-3">
-                            <label for="examinationNotes" class="form-label fw-semibold">Teşhis, Tedavi ve Öneriler</label>
-                            <textarea id="examinationNotes" name="examinationNotes" rows="5" class="form-control"
-                                      maxlength="1000"
-                                      placeholder="Muayene bulgularını, uygulanan tedaviyi ve hasta sahibine önerilerinizi yazınız...">@Model.ExaminationNotes</textarea>
-                        </div>
-
-                        <button type="submit" class="btn btn-success w-100">
-                            @(app.Status == AppointmentStatus.Completed ? "Muayene Notunu Güncelle" : "Muayeneyi Tamamla ve Kaydet")
-                        </button>
-                    </form>
-                </div>
-            </div>
         </div>
 
-        <!-- Sağ Sütun: Aşı Kaydı Ekleme ve Aşı Geçmişi -->
-        <div class="col-lg-6">
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white py-3">
-                    <h5 class="fw-bold mb-0">@pet?.Name — Aşı Geçmişi</h5>
-                </div>
-                <div class="card-body p-0">
-                    @if (!Model.VaccinationHistory.Any())
-                    {
-                        <div class="p-4 text-center text-muted">
-                            Bu evcil hayvana ait henüz kayıtlı bir aşı bulunmuyor.
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="table-responsive">
-                            <table class="table table-sm table-hover align-middle mb-0">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th>Aşı Adı</th>
-                                        <th>Yapılış</th>
-                                        <th>Sonraki Doz</th>
-                                        <th>Hekim</th>
-                                        <th class="text-end">İşlem</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (var v in Model.VaccinationHistory)
-                                    {
-                                        <tr>
-                                            <td>
-                                                <div class="fw-semibold">@v.VaccineName</div>
-                                                @if (!string.IsNullOrWhiteSpace(v.Notes))
-                                                {
-                                                    <small class="text-muted">@v.Notes</small>
-                                                }
-                                            </td>
-                                            <td>@v.AdministeredDate.ToString("dd.MM.yyyy")</td>
-                                            <td>@(v.NextDueDate?.ToString("dd.MM.yyyy") ?? "-")</td>
-                                            <td><small>@(v.Veterinarian?.FullName ?? "-")</small></td>
-                                            <td class="text-end text-nowrap">
-                                                @if (v.VeterinarianId == app.VeterinarianId)
-                                                {
-                                                    <a asp-action="EditVaccination"
-                                                       asp-route-id="@v.Id"
-                                                       asp-route-appointmentId="@app.Id"
-                                                       class="btn btn-sm btn-outline-primary">Düzenle</a>
-
-                                                    <form asp-action="DeleteVaccination" method="post" class="d-inline"
-                                                          onsubmit="return confirm('Bu aşı kaydını silmek istediğinize emin misiniz?');">
-                                                        @Html.AntiForgeryToken()
-                                                        <input type="hidden" name="id" value="@v.Id" />
-                                                        <input type="hidden" name="appointmentId" value="@app.Id" />
-                                                        <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
-                                                    </form>
-                                                }
-                                                else
-                                                {
-                                                    <small class="text-muted">—</small>
-                                                }
-                                            </td>
-                                        </tr>
-                                    }
-                                </tbody>
-                            </table>
-                        </div>
-                    }
-                </div>
+        <div class="surface-panel">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+                <h2 class="section-heading">Hekim Muayene Notu</h2>
+                @if (app.Status == AppointmentStatus.Completed)
+                {
+                    <span class="ui-chip accent">
+                        <span class="status-dot" aria-hidden="true"></span>
+                        Tamamlandı
+                    </span>
+                }
             </div>
 
-            <div class="card border-0 shadow-sm">
-                <div class="card-header bg-white py-3">
-                    <h5 class="fw-bold mb-0">@pet?.Name — Aşı Geçmişi</h5>
+            <form asp-action="CompleteExamination" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="appointmentId" value="@app.Id" />
+
+                <div class="mb-3">
+                    <label for="examinationNotes" class="form-label">Teşhis, Tedavi ve Öneriler</label>
+                    <textarea id="examinationNotes" name="examinationNotes" rows="5" class="form-control"
+                              maxlength="1000"
+                              placeholder="Muayene bulgularını, uygulanan tedaviyi ve hasta sahibine önerilerinizi yazınız...">@Model.ExaminationNotes</textarea>
                 </div>
-                <div class="card-body p-0">
-                    @if (!Model.VaccinationHistory.Any())
-                    {
-                        <div class="p-4 text-center text-muted">
-                            Bu evcil hayvana ait henüz kayıtlı bir aşı bulunmuyor.
-                        </div>
-                    }
-                    else
-                    {
-                        <div class="table-responsive">
-                            <table class="table table-sm table-hover align-middle mb-0">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th>Aşı Adı</th>
-                                        <th>Yapılış</th>
-                                        <th>Sonraki Doz</th>
-                                        <th>Hekim</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    @foreach (var v in Model.VaccinationHistory)
-                                    {
-                                        <tr>
-                                            <td>
-                                                <div class="fw-semibold">@v.VaccineName</div>
-                                                @if (!string.IsNullOrWhiteSpace(v.Notes))
-                                                {
-                                                    <small class="text-muted">@v.Notes</small>
-                                                }
-                                            </td>
-                                            <td>@v.AdministeredDate.ToString("dd.MM.yyyy")</td>
-                                            <td>@(v.NextDueDate?.ToString("dd.MM.yyyy") ?? "-")</td>
-                                            <td><small>@(v.Veterinarian?.FullName ?? "-")</small></td>
-                                        </tr>
-                                    }
-                                </tbody>
-                            </table>
-                        </div>
-                    }
+
+                <div class="d-flex justify-content-end">
+                    <button type="submit" class="ui-btn-primary">
+                        @(app.Status == AppointmentStatus.Completed ? "Muayene Notunu Güncelle" : "Muayeneyi Tamamla ve Kaydet")
+                    </button>
                 </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Sağ Sütun: Yeni Aşı Kaydı Ekle ve Aşı Geçmişi -->
+    <div class="col-lg-6 d-grid gap-4 align-content-start">
+        <div class="surface-panel">
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                <h2 class="section-heading">Yeni Aşı Kaydı Ekle</h2>
+                @if (isVaccinationService)
+                {
+                    <span class="ui-chip accent">Aşı Randevusu</span>
+                }
             </div>
+
+            <form asp-action="AddVaccination" method="post">
+                @Html.AntiForgeryToken()
+                <input type="hidden" asp-for="NewVaccination.AppointmentId" />
+
+                <div class="row g-3">
+                    <div class="col-12">
+                        <label asp-for="NewVaccination.VaccineName" class="form-label">Aşı Adı</label>
+                        <input asp-for="NewVaccination.VaccineName" class="form-control"
+                               placeholder="Örn: Karma Aşı, Kuduz Aşısı, İç-Dış Parazit" />
+                        <span asp-validation-for="NewVaccination.VaccineName" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-sm-6">
+                        <label asp-for="NewVaccination.AdministeredDate" class="form-label">Yapılış Tarihi</label>
+                        <input asp-for="NewVaccination.AdministeredDate" type="date" class="form-control tabular" />
+                        <span asp-validation-for="NewVaccination.AdministeredDate" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-sm-6">
+                        <label asp-for="NewVaccination.NextDueDate" class="form-label">Sonraki Doz Tarihi (Opsiyonel)</label>
+                        <input asp-for="NewVaccination.NextDueDate" type="date" class="form-control tabular" />
+                        <span asp-validation-for="NewVaccination.NextDueDate" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-12">
+                        <label asp-for="NewVaccination.Notes" class="form-label">Uygulama Notu (Opsiyonel)</label>
+                        <input asp-for="NewVaccination.Notes" class="form-control"
+                               placeholder="Marka, seri no veya hekim notu..." />
+                        <span asp-validation-for="NewVaccination.Notes" class="text-danger small"></span>
+                    </div>
+
+                    <div class="col-12 d-flex justify-content-end pt-1">
+                        <button type="submit" class="ui-btn-ghost">Aşıyı Karnesine Kaydet</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        <div class="surface-panel p-0 overflow-hidden">
+            <div class="p-4 pb-3 d-flex justify-content-between align-items-center">
+                <h2 class="section-heading">@pet?.Name — Aşı Geçmişi</h2>
+                <span class="ui-chip tabular">@Model.VaccinationHistory.Count Kayıt</span>
+            </div>
+
+            @if (!Model.VaccinationHistory.Any())
+            {
+                <div class="p-4 pt-2 text-center muted-sub">
+                    Bu evcil hayvana ait henüz kayıtlı bir aşı bulunmuyor.
+                </div>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-4">Aşı Adı</th>
+                                <th>Yapılış</th>
+                                <th>Sonraki Doz</th>
+                                <th>Hekim</th>
+                                <th class="text-end pe-4">İşlem</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var v in Model.VaccinationHistory)
+                            {
+                                <tr>
+                                    <td class="ps-4">
+                                        <div class="fw-semibold">@v.VaccineName</div>
+                                        @if (!string.IsNullOrWhiteSpace(v.Notes))
+                                        {
+                                            <small class="muted-sub">@v.Notes</small>
+                                        }
+                                    </td>
+                                    <td class="tabular">@v.AdministeredDate.ToString("dd.MM.yyyy")</td>
+                                    <td class="tabular">@(v.NextDueDate?.ToString("dd.MM.yyyy") ?? "—")</td>
+                                    <td><small>@(v.Veterinarian?.FullName ?? "—")</small></td>
+                                    <td class="text-end text-nowrap pe-4">
+                                        @if (v.VeterinarianId == app.VeterinarianId)
+                                        {
+                                            <a asp-action="EditVaccination"
+                                               asp-route-id="@v.Id"
+                                               asp-route-appointmentId="@app.Id"
+                                               class="btn btn-sm btn-outline-primary">Düzenle</a>
+
+                                            <form asp-action="DeleteVaccination" method="post" class="d-inline"
+                                                  onsubmit="return confirm('Bu aşı kaydını silmek istediğinize emin misiniz?');">
+                                                @Html.AntiForgeryToken()
+                                                <input type="hidden" name="id" value="@v.Id" />
+                                                <input type="hidden" name="appointmentId" value="@app.Id" />
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
+                                            </form>
+                                        }
+                                        else
+                                        {
+                                            <span class="muted-sub">—</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
         </div>
     </div>
 </div>

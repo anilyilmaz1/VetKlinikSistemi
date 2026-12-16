@@ -1,174 +1,144 @@
 using System.ComponentModel;
+using System.Globalization;
+using System.Security.Claims;
+using System.Text.Encodings.Web;
 using System.Text.Json;
-using Microsoft.EntityFrameworkCore;
 using ModelContextProtocol.Server;
-using VetKlinik.Web.Data;
-using VetKlinik.Web.Models.Enums;
+using VetKlinik.Web.Models.Entities;
+using VetKlinik.Web.Services;
 
 namespace VetKlinik.Web.Mcp;
 
+// Araçlar veritabanına doğrudan erişmez; MVC ve REST API ile aynı servisleri çağırır
 [McpServerToolType]
 public class ClinicMcpTools
 {
-    private readonly ApplicationDbContext _context;
-
-    public ClinicMcpTools(ApplicationDbContext context)
+    // Türkçe karakterler \u0131 gibi kodlara dönüşmesin
+    private static readonly JsonSerializerOptions JsonOptions = new()
     {
-        _context = context;
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
+    private readonly IClinicService _clinicService;
+    private readonly IAppointmentService _appointmentService;
+    private readonly IHttpContextAccessor _httpContextAccessor;
+
+    public ClinicMcpTools(
+        IClinicService clinicService,
+        IAppointmentService appointmentService,
+        IHttpContextAccessor httpContextAccessor)
+    {
+        _clinicService = clinicService;
+        _appointmentService = appointmentService;
+        _httpContextAccessor = httpContextAccessor;
     }
 
-    [McpServerTool, Description("Klinikte görev yapan veteriner hekimleri, uzmanlık alanlarını, çalışma saatlerini ve sundukları hizmetlerin fiyatlarını listeler.")]
-    public async Task<string> GetVeterinariansAndServices(
-        [Description("İsteğe bağlı uzmanlık alanı filtresi (örn: Cerrahi, İç Hastalıkları)")] string? specialization = null)
-    {
-        var query = _context.Veterinarians
-            .Include(v => v.Clinic)
-            .Include(v => v.Availabilities)
-            .Include(v => v.VeterinarianServices)
-                .ThenInclude(vs => vs.VetService)
-            .AsQueryable();
+    // Kullanıcı parametreden değil token'dan okunur; istemci başkası adına işlem yapamaz
+    private string CurrentUserId =>
+        _httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier)
+        ?? throw new InvalidOperationException("Giriş yapmış kullanıcı bulunamadı.");
 
-        if (!string.IsNullOrWhiteSpace(specialization))
+    [McpServerTool(Name = "hekimleri_listele", ReadOnly = true)]
+    [Description("Veteriner hekimleri; uzmanlık, çalışma saatleri ve verdikleri hizmetlerle (id, süre, ücret) listeler.")]
+    public async Task<string> ListVeterinarians(
+        [Description("İsteğe bağlı uzmanlık filtresi (örn: Cerrahi)")] string? uzmanlik = null)
+    {
+        var vets = await _clinicService.GetVeterinariansAsync(uzmanlik);
+        return vets.Count == 0 ? "Bu ölçüte uyan hekim bulunamadı." : ToJson(vets);
+    }
+
+    [McpServerTool(Name = "uygun_saatler", ReadOnly = true)]
+    [Description("Seçilen hizmet için verilen tarihte boş olan hekimleri ve saatleri listeler.")]
+    public async Task<string> GetAvailableSlots(
+        [Description("Hizmet id'si (hekimleri_listele aracından alınır)")] int hizmetId,
+        [Description("Tarih, YYYY-AA-GG biçiminde (örn: 2026-12-21)")] string tarih)
+    {
+        if (!TryParseDate(tarih, out var date))
+            return "Geçersiz tarih. YYYY-AA-GG biçiminde yazınız.";
+
+        if (!await _clinicService.ServiceExistsAsync(hizmetId))
+            return $"{hizmetId} numaralı hizmet bulunamadı.";
+
+        var vets = await _clinicService.GetAvailableVeterinariansAsync(hizmetId, date);
+        return vets.Count == 0 ? $"{tarih} tarihinde bu hizmet için boş saat yok." : ToJson(vets);
+    }
+
+    [McpServerTool(Name = "asi_takvimi", ReadOnly = true)]
+    [Description("Giriş yapan kullanıcının evcil hayvanının geçmiş ve yaklaşan aşılarını getirir.")]
+    public async Task<string> GetVaccinationSchedule(
+        [Description("Evcil hayvanın adı (örn: Boncuk)")] string hayvanAdi)
+    {
+        var (pet, error) = await FindPetAsync(hayvanAdi);
+        if (pet == null)
+            return error;
+
+        var records = await _clinicService.GetVaccinationsAsync(pet.Id);
+        return records.Count == 0 ? $"{pet.Name} için aşı kaydı yok." : ToJson(records);
+    }
+
+    [McpServerTool(Name = "muayene_gecmisi", ReadOnly = true)]
+    [Description("Giriş yapan kullanıcının evcil hayvanının randevularını ve hekim muayene notlarını getirir.")]
+    public async Task<string> GetExaminationHistory(
+        [Description("Evcil hayvanın adı")] string hayvanAdi)
+    {
+        var (pet, error) = await FindPetAsync(hayvanAdi);
+        if (pet == null)
+            return error;
+
+        var appointments = await _clinicService.GetAppointmentsAsync(pet.Id);
+        return appointments.Count == 0 ? $"{pet.Name} için randevu kaydı yok." : ToJson(appointments);
+    }
+
+    [McpServerTool(Name = "randevu_olustur", ReadOnly = false, Destructive = false)]
+    [Description("Giriş yapan kullanıcının hayvanı için 'Bekliyor' durumunda randevu oluşturur. Saat uygun değilse nedenini açıklar.")]
+    public async Task<string> CreateAppointment(
+        [Description("Evcil hayvanın adı")] string hayvanAdi,
+        [Description("Hekim id'si")] int hekimId,
+        [Description("Hizmet id'si")] int hizmetId,
+        [Description("Tarih, YYYY-AA-GG biçiminde")] string tarih,
+        [Description("Başlangıç saati, SS:DD biçiminde (örn: 10:30)")] string saat,
+        [Description("Hekime iletilecek isteğe bağlı not")] string? aciklama = null)
+    {
+        if (!TryParseDate(tarih, out var date))
+            return "Geçersiz tarih. YYYY-AA-GG biçiminde yazınız.";
+
+        if (!TimeSpan.TryParseExact(saat, @"hh\:mm", CultureInfo.InvariantCulture, out var time))
+            return "Geçersiz saat. SS:DD biçiminde yazınız (örn: 10:30).";
+
+        var (pet, error) = await FindPetAsync(hayvanAdi);
+        if (pet == null)
+            return error;
+
+        // Site üzerinden alınan randevuyla aynı metot, aynı kurallar
+        var result = await _appointmentService.CreateAsync(
+            CurrentUserId,
+            new CreateAppointmentRequest(pet.Id, hekimId, hizmetId, date, time, aciklama));
+
+        if (!result.Success)
+            return $"Randevu oluşturulamadı: {result.Error}";
+
+        var appointment = await _clinicService.GetAppointmentAsync(result.Appointment!.Id);
+        return "Randevu oluşturuldu, onay bekliyor.\n" + ToJson(appointment);
+    }
+
+    private async Task<(Pet? Pet, string Error)> FindPetAsync(string petName)
+    {
+        if (string.IsNullOrWhiteSpace(petName))
+            return (null, "Evcil hayvanın adını yazınız.");
+
+        var pets = await _clinicService.FindPetsAsync(CurrentUserId, petName);
+
+        return pets.Count switch
         {
-            var filter = specialization.Trim().ToLower();
-            query = query.Where(v => v.Specialization.ToLower().Contains(filter));
-        }
-
-        var list = await query
-            .OrderBy(v => v.FullName)
-            .Select(v => new
-            {
-                v.Id,
-                v.FullName,
-                v.Specialization,
-                Clinic = v.Clinic != null ? v.Clinic.Name : null,
-                WorkingDays = v.Availabilities
-                    .Where(a => a.IsAvailable)
-                    .OrderBy(a => a.DayOfWeek)
-                    .Select(a => $"{a.DayOfWeek}: {a.StartTime:hh\\:mm}-{a.EndTime:hh\\:mm}")
-                    .ToList(),
-                Services = v.VeterinarianServices
-                    .Where(vs => vs.VetService != null)
-                    .Select(vs => new
-                    {
-                        vs.VetService!.Id,
-                        vs.VetService.Name,
-                        vs.VetService.Price,
-                        vs.VetService.DurationMinutes
-                    })
-                    .ToList()
-            })
-            .ToListAsync();
-
-        return JsonSerializer.Serialize(list, new JsonSerializerOptions { WriteIndented = true });
+            0 => (null, $"Size kayıtlı '{petName}' adlı bir evcil hayvan bulunamadı."),
+            1 => (pets[0], string.Empty),
+            _ => (null, $"'{petName}' adında birden fazla evcil hayvanınız var. Lütfen siteden işlem yapınız.")
+        };
     }
 
-    [McpServerTool, Description("Belirtilen evcil hayvanın aşı karnesini, yapılan aşıları ve yaklaşan sonraki doz tarihlerini getirir.")]
-    public async Task<string> GetPetVaccinationSchedule(
-        [Description("Evcil hayvanın adı (örn: Pamuk, Karabaş)")] string petName)
-    {
-        if (string.IsNullOrWhiteSpace(petName))
-            return "Lütfen geçerli bir evcil hayvan adı belirtiniz.";
+    private static bool TryParseDate(string value, out DateTime date) =>
+        DateTime.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
 
-        var filter = petName.Trim().ToLower();
-
-        var records = await _context.VaccinationRecords
-            .Include(vr => vr.Pet)
-            .Include(vr => vr.Veterinarian)
-            .Where(vr => vr.Pet != null && vr.Pet.Name.ToLower().Contains(filter))
-            .OrderByDescending(vr => vr.AdministeredDate)
-            .Select(vr => new
-            {
-                PetName = vr.Pet!.Name,
-                Species = vr.Pet.Species,
-                vr.VaccineName,
-                AdministeredDate = vr.AdministeredDate.ToString("yyyy-MM-dd"),
-                NextDueDate = vr.NextDueDate.HasValue ? vr.NextDueDate.Value.ToString("yyyy-MM-dd") : "Tekrar gerektirmiyor",
-                Veterinarian = vr.Veterinarian != null ? vr.Veterinarian.FullName : null,
-                vr.Notes
-            })
-            .ToListAsync();
-
-        if (!records.Any())
-            return $"'{petName}' adlı evcil hayvana ait aşı kaydı bulunamadı.";
-
-        return JsonSerializer.Serialize(records, new JsonSerializerOptions { WriteIndented = true });
-    }
-
-    [McpServerTool, Description("Belirtilen evcil hayvanın geçmiş muayene kayıtlarını, hekim teşhis notlarını ve randevu geçmişini sorgular.")]
-    public async Task<string> GetPetExaminationHistory(
-        [Description("Evcil hayvanın adı")] string petName)
-    {
-        if (string.IsNullOrWhiteSpace(petName))
-            return "Lütfen geçerli bir evcil hayvan adı belirtiniz.";
-
-        var filter = petName.Trim().ToLower();
-
-        var appointments = await _context.Appointments
-            .Include(a => a.Pet)
-            .Include(a => a.Veterinarian)
-            .Include(a => a.VetService)
-            .Where(a => a.Pet != null && a.Pet.Name.ToLower().Contains(filter))
-            .OrderByDescending(a => a.AppointmentDate)
-            .Select(a => new
-            {
-                PetName = a.Pet!.Name,
-                Date = a.AppointmentDate.ToString("yyyy-MM-dd"),
-                Time = $"{a.StartTime:hh\\:mm} - {a.EndTime:hh\\:mm}",
-                Service = a.VetService != null ? a.VetService.Name : null,
-                Veterinarian = a.Veterinarian != null ? a.Veterinarian.FullName : null,
-                Status = a.Status.ToString(),
-                OwnerNotes = a.OwnerNotes,
-                ExaminationNotes = a.ExaminationNotes
-            })
-            .ToListAsync();
-
-        if (!appointments.Any())
-            return $"'{petName}' adlı evcil hayvana ait randevu veya muayene geçmişi bulunamadı.";
-
-        return JsonSerializer.Serialize(appointments, new JsonSerializerOptions { WriteIndented = true });
-    }
-
-    [McpServerTool, Description("Belirli bir tarih (YYYY-AA-GG formatında) için uygun olan veteriner hekimleri ve dolu randevu sayılarını listeler.")]
-    public async Task<string> GetAvailableSlotsForDate(
-        [Description("Sorgulanacak tarih (YYYY-AA-GG formatında, örn: 2026-12-05)")] string date)
-    {
-        if (!DateTime.TryParse(date, out var parsedDate))
-            return "Geçersiz tarih formatı. Lütfen YYYY-AA-GG formatında bir tarih giriniz.";
-
-        var targetDate = parsedDate.Date;
-        var targetDay = targetDate.DayOfWeek;
-
-        var availableVets = await _context.Veterinarians
-            .Include(v => v.Availabilities)
-            .Include(v => v.VeterinarianServices)
-                .ThenInclude(vs => vs.VetService)
-            .Where(v => v.Availabilities.Any(a => a.DayOfWeek == targetDay && a.IsAvailable))
-            .Select(v => new
-            {
-                v.Id,
-                v.FullName,
-                v.Specialization,
-                Date = targetDate.ToString("yyyy-MM-dd"),
-                WorkingHours = v.Availabilities
-                    .Where(a => a.DayOfWeek == targetDay && a.IsAvailable)
-                    .Select(a => $"{a.StartTime:hh\\:mm} - {a.EndTime:hh\\:mm}")
-                    .FirstOrDefault(),
-                ActiveAppointmentsCount = _context.Appointments.Count(a =>
-                    a.VeterinarianId == v.Id &&
-                    a.AppointmentDate.Date == targetDate &&
-                    a.Status != AppointmentStatus.Cancelled &&
-                    a.Status != AppointmentStatus.Rejected),
-                Services = v.VeterinarianServices
-                    .Where(vs => vs.VetService != null)
-                    .Select(vs => vs.VetService!.Name)
-                    .ToList()
-            })
-            .ToListAsync();
-
-        if (!availableVets.Any())
-            return $"{targetDate:yyyy-MM-dd} ({targetDay}) tarihinde çalışan uygun veteriner hekim bulunmamaktadır.";
-
-        return JsonSerializer.Serialize(availableVets, new JsonSerializerOptions { WriteIndented = true });
-    }
+    private static string ToJson(object? value) => JsonSerializer.Serialize(value, JsonOptions);
 }

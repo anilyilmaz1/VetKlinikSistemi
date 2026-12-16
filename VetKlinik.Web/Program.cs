@@ -46,6 +46,10 @@ builder.Services.AddControllersWithViews();
 
 // Ortak servis katmanı (MVC, REST API ve MCP aynı iş kurallarını kullanır)
 builder.Services.AddScoped<IAppointmentService, AppointmentService>();
+builder.Services.AddScoped<IClinicService, ClinicService>();
+
+// MCP araçları token'daki kullanıcıyı bununla okur
+builder.Services.AddHttpContextAccessor();
 
 // MCP Sunucusu ve Klinik Yapay Zekâ Araçları Kaydı
 builder.Services.AddMcpServer()

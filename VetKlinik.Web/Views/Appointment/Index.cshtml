@@ -120,10 +120,19 @@
 
                                     @if (item.Status == AppointmentStatus.Pending || item.Status == AppointmentStatus.Approved)
                                     {
+                                        <a asp-action="Edit" asp-route-id="@item.Id" class="btn btn-sm btn-outline-primary">Değiştir</a>
                                         <form asp-action="Cancel" asp-route-id="@item.Id" method="post" class="d-inline"
                                               onsubmit="return confirm('Bu randevuyu iptal etmek istediğinize emin misiniz?');">
                                             @Html.AntiForgeryToken()
                                             <button type="submit" class="btn btn-sm btn-outline-danger">İptal Et</button>
+                                        </form>
+                                    }
+                                    else if (item.Status == AppointmentStatus.Cancelled || item.Status == AppointmentStatus.Rejected)
+                                    {
+                                        <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="d-inline"
+                                              onsubmit="return confirm('Bu randevu kaydı kalıcı olarak silinsin mi?');">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
                                         </form>
                                     }
                                 </td>

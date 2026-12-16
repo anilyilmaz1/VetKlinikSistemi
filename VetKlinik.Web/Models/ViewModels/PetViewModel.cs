@@ -2,8 +2,11 @@ using System.ComponentModel.DataAnnotations;
 
 namespace VetKlinik.Web.Models.ViewModels;
 
-public class PetViewModel
+public class PetViewModel : IValidatableObject
 {
+    private static readonly string[] AllowedExtensions = [".jpg", ".jpeg", ".png", ".webp"];
+    private const long MaxPhotoSize = 2 * 1024 * 1024; // 2 MB
+
     public int Id { get; set; }
 
     [Required(ErrorMessage = "Evcil hayvan adı zorunludur.")]
@@ -35,4 +38,22 @@ public class PetViewModel
 
     [Display(Name = "Evcil Hayvan Fotoğrafı (İsteğe Bağlı)")]
     public IFormFile? PhotoFile { get; set; }
+
+    // Sunucu tarafı kontrol: hem ekleme hem düzenleme formunda otomatik çalışır
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (BirthDate.Date > DateTime.Today)
+            yield return new ValidationResult("Doğum tarihi ileri bir tarih olamaz.", [nameof(BirthDate)]);
+
+        if (PhotoFile == null)
+            yield break;
+
+        var extension = Path.GetExtension(PhotoFile.FileName).ToLowerInvariant();
+
+        if (!AllowedExtensions.Contains(extension))
+            yield return new ValidationResult("Yalnızca .jpg, .png veya .webp yükleyebilirsiniz.", [nameof(PhotoFile)]);
+
+        if (PhotoFile.Length > MaxPhotoSize)
+            yield return new ValidationResult("Fotoğraf en fazla 2 MB olabilir.", [nameof(PhotoFile)]);
+    }
 }

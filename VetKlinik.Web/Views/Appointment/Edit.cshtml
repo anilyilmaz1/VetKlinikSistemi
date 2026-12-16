@@ -1,0 +1,82 @@
+@model VetKlinik.Web.Models.ViewModels.AppointmentEditViewModel
+
+@{
+    ViewData["Title"] = "Randevuyu Değiştir";
+}
+
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+            <div class="card border-0 shadow-sm">
+                <div class="card-header bg-white py-3">
+                    <h4 class="fw-bold mb-0">Randevuyu Değiştir</h4>
+                    <small class="text-muted">@Model.PetName • @Model.ServiceName • @Model.VeterinarianName</small>
+                </div>
+                <div class="card-body p-4">
+                    <div class="alert alert-info">Değişiklikten sonra randevu yeniden hekim onayına gönderilir.</div>
+
+                    <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+                        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
+                        <input type="hidden" asp-for="Id" />
+
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label asp-for="AppointmentDate" class="form-label fw-semibold"></label>
+                                <input asp-for="AppointmentDate" type="date" class="form-control" id="dateInput"
+                                       min="@DateTime.Today.ToString("yyyy-MM-dd")" />
+                                <span asp-validation-for="AppointmentDate" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label asp-for="StartTime" class="form-label fw-semibold" for="slotSelect"></label>
+                                <select asp-for="StartTime" class="form-select" id="slotSelect"></select>
+                                <span asp-validation-for="StartTime" class="text-danger small"></span>
+                            </div>
+
+                            <div class="col-12">
+                                <label asp-for="OwnerNotes" class="form-label fw-semibold"></label>
+                                <textarea asp-for="OwnerNotes" rows="3" class="form-control"></textarea>
+                                <span asp-validation-for="OwnerNotes" class="text-danger small"></span>
+                            </div>
+                        </div>
+
+                        <div class="d-flex justify-content-between mt-4 pt-3 border-top">
+                            <a asp-action="Index" class="btn btn-outline-secondary">Vazgeç</a>
+                            <button type="submit" class="btn btn-primary px-4">Kaydet</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        const dateInput = document.getElementById('dateInput');
+        const slotSelect = document.getElementById('slotSelect');
+        const currentTime = '@Model.StartTime.ToString(@"hh\:mm\:ss")';
+
+        // Seçilen tarihteki boş saatleri getirir (bu randevunun kendi saati de boş sayılır)
+        async function loadSlots() {
+            slotSelect.innerHTML = '<option value="">-- Saat Seçiniz --</option>';
+            if (!dateInput.value) return;
+
+            const url = '/Appointment/GetAvailableSlots?veterinarianId=@Model.VeterinarianId'
+                + '&vetServiceId=@Model.VetServiceId&excludeId=@Model.Id&date=' + dateInput.value;
+            const slots = await (await fetch(url)).json();
+
+            if (slots.length === 0) {
+                slotSelect.innerHTML = '<option value="">Bu tarihte uygun saat yok</option>';
+                return;
+            }
+
+            slots.forEach(s => slotSelect.add(new Option(s.text, s.value, false, s.value === currentTime)));
+        }
+
+        dateInput.addEventListener('change', loadSlots);
+        loadSlots();
+    </script>
+}

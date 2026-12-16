@@ -130,6 +130,88 @@ public class AppointmentController : Controller
         return View(model);
     }
 
+    // GET: /Appointment/Edit/5
+    public async Task<IActionResult> Edit(int id)
+    {
+        var appointment = await FindOwnAppointmentAsync(id);
+        if (appointment == null)
+            return NotFound();
+
+        if (appointment.Status != AppointmentStatus.Pending && appointment.Status != AppointmentStatus.Approved)
+        {
+            TempData["ErrorMessage"] = "Yalnızca bekleyen veya onaylanmış randevular değiştirilebilir.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        var model = new AppointmentEditViewModel
+        {
+            Id = appointment.Id,
+            AppointmentDate = appointment.AppointmentDate,
+            StartTime = appointment.StartTime,
+            OwnerNotes = appointment.OwnerNotes
+        };
+
+        FillEditDetails(model, appointment);
+        return View(model);
+    }
+
+    // POST: /Appointment/Edit/5
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Edit(int id, AppointmentEditViewModel model)
+    {
+        if (id != model.Id)
+            return BadRequest();
+
+        var appointment = await FindOwnAppointmentAsync(id);
+        if (appointment == null)
+            return NotFound();
+
+        if (ModelState.IsValid)
+        {
+            var result = await _appointmentService.RescheduleAsync(
+                _userManager.GetUserId(User)!, id, model.AppointmentDate, model.StartTime, model.OwnerNotes);
+
+            if (result.Success)
+            {
+                TempData["SuccessMessage"] = "Randevunuz güncellendi. Hekim onayı bekleniyor.";
+                return RedirectToAction(nameof(Index));
+            }
+
+            ModelState.AddModelError(result.Field!, result.Error!);
+        }
+
+        FillEditDetails(model, appointment);
+        return View(model);
+    }
+
+    // POST: /Appointment/Delete/5
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id)
+    {
+        var userId = _userManager.GetUserId(User);
+
+        var appointment = await _context.Appointments
+            .FirstOrDefaultAsync(a => a.Id == id && a.Pet!.OwnerId == userId);
+
+        if (appointment == null)
+            return NotFound();
+
+        // Aktif randevu önce iptal edilmeli, tamamlanan ise muayene geçmişi olduğu için silinmez
+        if (appointment.Status != AppointmentStatus.Cancelled && appointment.Status != AppointmentStatus.Rejected)
+        {
+            TempData["ErrorMessage"] = "Yalnızca iptal edilmiş veya reddedilmiş randevular silinebilir.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        _context.Appointments.Remove(appointment);
+        await _context.SaveChangesAsync();
+
+        TempData["SuccessMessage"] = "Randevu kaydı silindi.";
+        return RedirectToAction(nameof(Index));
+    }
+
     // POST: /Appointment/Cancel/5
     [HttpPost]
     [ValidateAntiForgeryToken]
@@ -178,15 +260,36 @@ public class AppointmentController : Controller
 
     // AJAX: Seçilen veteriner, hizmet ve tarih için müsait saat dilimlerini döner
     [HttpGet]
-    public async Task<IActionResult> GetAvailableSlots(int veterinarianId, int vetServiceId, DateTime date)
+    public async Task<IActionResult> GetAvailableSlots(int veterinarianId, int vetServiceId, DateTime date, int? excludeId = null)
     {
-        var slots = await _appointmentService.GetAvailableSlotsAsync(veterinarianId, vetServiceId, date);
+        var slots = await _appointmentService.GetAvailableSlotsAsync(veterinarianId, vetServiceId, date, excludeId);
 
         return Json(slots.Select(slot => new
         {
             value = slot.Start.ToString(@"hh\:mm\:ss"),
             text = $"{slot.Start:hh\\:mm} - {slot.End:hh\\:mm}"
         }));
+    }
+
+    private async Task<Appointment?> FindOwnAppointmentAsync(int id)
+    {
+        var userId = _userManager.GetUserId(User);
+
+        return await _context.Appointments
+            .AsNoTracking()
+            .Include(a => a.Pet)
+            .Include(a => a.Veterinarian)
+            .Include(a => a.VetService)
+            .FirstOrDefaultAsync(a => a.Id == id && a.Pet!.OwnerId == userId);
+    }
+
+    private static void FillEditDetails(AppointmentEditViewModel model, Appointment appointment)
+    {
+        model.VeterinarianId = appointment.VeterinarianId;
+        model.VetServiceId = appointment.VetServiceId;
+        model.PetName = appointment.Pet?.Name;
+        model.VeterinarianName = appointment.Veterinarian?.FullName;
+        model.ServiceName = appointment.VetService?.Name;
     }
 
     private async Task PopulateDropdownsAsync(AppointmentCreateViewModel model, string userId)

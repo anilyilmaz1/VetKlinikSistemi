@@ -144,6 +144,12 @@ public class VetPanelController : Controller
         if (appointment == null)
             return NotFound();
 
+        if (!CanExamine(appointment))
+        {
+            TempData["ErrorMessage"] = "Muayene için randevunun önce onaylanması gerekir.";
+            return RedirectToAction(nameof(Index));
+        }
+
         var vaccinations = await _context.VaccinationRecords
             .Include(vr => vr.Veterinarian)
             .Where(vr => vr.PetId == appointment.PetId)
@@ -180,9 +186,9 @@ public class VetPanelController : Controller
         if (appointment == null)
             return NotFound();
 
-        if (appointment.Status == AppointmentStatus.Cancelled || appointment.Status == AppointmentStatus.Rejected)
+        if (!CanExamine(appointment))
         {
-            TempData["ErrorMessage"] = "İptal edilmiş veya reddedilmiş bir randevu tamamlanamaz.";
+            TempData["ErrorMessage"] = "Yalnızca onaylanmış randevular tamamlanabilir.";
             return RedirectToAction(nameof(Index));
         }
 
@@ -214,6 +220,18 @@ public class VetPanelController : Controller
 
         if (appointment == null)
             return NotFound();
+
+        if (!CanExamine(appointment))
+        {
+            TempData["ErrorMessage"] = "Aşı kaydı için randevunun önce onaylanması gerekir.";
+            return RedirectToAction(nameof(Index));
+        }
+
+        if (input.NextDueDate.HasValue && input.NextDueDate.Value.Date < input.AdministeredDate.Date)
+        {
+            TempData["ErrorMessage"] = "Sonraki doz tarihi uygulama tarihinden önce olamaz.";
+            return RedirectToAction(nameof(Examine), new { id = input.AppointmentId });
+        }
 
         if (!ModelState.IsValid)
         {
@@ -425,6 +443,10 @@ public class VetPanelController : Controller
         TempData["SuccessMessage"] = "Haftalık çalışma saatleriniz başarıyla güncellendi.";
         return RedirectToAction(nameof(Availabilities));
     }
+
+    // Tamamlanan randevunun notu sonradan düzeltilebilir
+    private static bool CanExamine(Appointment appointment) =>
+        appointment.Status == AppointmentStatus.Approved || appointment.Status == AppointmentStatus.Completed;
 
     private static string GetTurkishDayName(DayOfWeek day) => day switch
     {

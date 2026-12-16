@@ -1,9 +1,9 @@
+using System.Globalization;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using VetKlinik.Web.Data;
-using VetKlinik.Web.Models.Enums;
+using VetKlinik.Web.Models.Dtos;
+using VetKlinik.Web.Services;
 
 namespace VetKlinik.Web.Controllers.Api;
 
@@ -11,220 +11,112 @@ namespace VetKlinik.Web.Controllers.Api;
 [Route("api/clinic")]
 public class ClinicApiController : ControllerBase
 {
-    private readonly ApplicationDbContext _context;
+    private readonly IClinicService _clinicService;
+    private readonly IAppointmentService _appointmentService;
 
-    public ClinicApiController(ApplicationDbContext context)
+    public ClinicApiController(IClinicService clinicService, IAppointmentService appointmentService)
     {
-        _context = context;
+        _clinicService = clinicService;
+        _appointmentService = appointmentService;
     }
+
+    private string CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+
+    // Admin tüm kayıtları görebilir (null), diğer kullanıcılar yalnızca kendininkini
+    private string? OwnerFilter => User.IsInRole("Admin") ? null : CurrentUserId;
 
     // GET: /api/clinic/veterinarians?specialization=Cerrahi
     [HttpGet("veterinarians")]
-    public async Task<IActionResult> GetVeterinarians([FromQuery] string? specialization)
+    public async Task<ActionResult<List<VeterinarianDto>>> GetVeterinarians([FromQuery] string? specialization)
     {
-        var query = _context.Veterinarians
-            .Include(v => v.Clinic)
-            .Include(v => v.VeterinarianServices)
-                .ThenInclude(vs => vs.VetService)
-            .AsQueryable();
-
-        if (!string.IsNullOrWhiteSpace(specialization))
-        {
-            var filter = specialization.Trim().ToLower();
-            query = query.Where(v => v.Specialization.ToLower().Contains(filter));
-        }
-
-        var result = await query
-            .OrderBy(v => v.FullName)
-            .Select(v => new
-            {
-                v.Id,
-                v.FullName,
-                v.Specialization,
-                v.Bio,
-                ClinicName = v.Clinic != null ? v.Clinic.Name : null,
-                Services = v.VeterinarianServices
-                    .Where(vs => vs.VetService != null)
-                    .Select(vs => new
-                    {
-                        vs.VetService!.Id,
-                        vs.VetService.Name,
-                        vs.VetService.Price,
-                        vs.VetService.DurationMinutes
-                    })
-                    .ToList()
-            })
-            .ToListAsync();
-
-        return Ok(result);
-    }
-
-    // GET: /api/clinic/available-veterinarians?date=2026-12-05&serviceId=1
-    [HttpGet("available-veterinarians")]
-    public async Task<IActionResult> GetAvailableVeterinarians([FromQuery] DateTime? date, [FromQuery] int? serviceId)
-    {
-        var targetDate = (date ?? DateTime.Today.AddDays(1)).Date;
-        var targetDay = targetDate.DayOfWeek;
-
-        var query = _context.Veterinarians
-            .Include(v => v.Availabilities)
-            .Include(v => v.VeterinarianServices)
-            .Where(v => v.Availabilities.Any(a => a.DayOfWeek == targetDay && a.IsAvailable));
-
-        if (serviceId.HasValue)
-        {
-            query = query.Where(v => v.VeterinarianServices.Any(vs => vs.VetServiceId == serviceId.Value));
-        }
-
-        var veterinarians = await query
-            .OrderBy(v => v.FullName)
-            .Select(v => new
-            {
-                v.Id,
-                v.FullName,
-                v.Specialization,
-                Date = targetDate.ToString("yyyy-MM-dd"),
-                DayOfWeek = targetDay.ToString(),
-                WorkingHours = v.Availabilities
-                    .Where(a => a.DayOfWeek == targetDay && a.IsAvailable)
-                    .Select(a => new
-                    {
-                        Start = a.StartTime.ToString(@"hh\:mm"),
-                        End = a.EndTime.ToString(@"hh\:mm")
-                    })
-                    .FirstOrDefault(),
-                BookedAppointmentsCount = _context.Appointments.Count(app =>
-                    app.VeterinarianId == v.Id &&
-                    app.AppointmentDate.Date == targetDate &&
-                    app.Status != AppointmentStatus.Cancelled &&
-                    app.Status != AppointmentStatus.Rejected)
-            })
-            .ToListAsync();
-
-        return Ok(veterinarians);
+        return Ok(await _clinicService.GetVeterinariansAsync(specialization));
     }
 
     // GET: /api/clinic/services?maxPrice=1000
     [HttpGet("services")]
-    public async Task<IActionResult> GetServices([FromQuery] decimal? maxPrice)
+    public async Task<ActionResult<List<ServiceDto>>> GetServices([FromQuery] decimal? maxPrice)
     {
-        var query = _context.VetServices.AsQueryable();
+        if (maxPrice < 0)
+            return BadRequest(new { message = "maxPrice negatif olamaz." });
 
-        if (maxPrice.HasValue)
-        {
-            query = query.Where(s => s.Price <= maxPrice.Value);
-        }
+        return Ok(await _clinicService.GetServicesAsync(maxPrice));
+    }
 
-        var services = await query
-            .OrderBy(s => s.Price)
-            .Select(s => new
-            {
-                s.Id,
-                s.Name,
-                s.Description,
-                s.Price,
-                s.DurationMinutes,
-                VeterinarianCount = s.VeterinarianServices.Count
-            })
-            .ToListAsync();
+    // GET: /api/clinic/available-veterinarians?serviceId=1&date=2026-12-21
+    [HttpGet("available-veterinarians")]
+    public async Task<ActionResult<List<AvailableVeterinarianDto>>> GetAvailableVeterinarians(
+        [FromQuery] int? serviceId,
+        [FromQuery] DateOnly? date)
+    {
+        if (serviceId == null || date == null)
+            return BadRequest(new { message = "serviceId ve date zorunludur." });
 
-        return Ok(services);
+        if (date < DateOnly.FromDateTime(DateTime.Today))
+            return BadRequest(new { message = "Geçmiş bir tarih sorgulanamaz." });
+
+        if (!await _clinicService.ServiceExistsAsync(serviceId.Value))
+            return BadRequest(new { message = "Geçersiz hizmet." });
+
+        var day = date.Value.ToDateTime(TimeOnly.MinValue);
+        return Ok(await _clinicService.GetAvailableVeterinariansAsync(serviceId.Value, day));
     }
 
     // GET: /api/clinic/pets/1/history
-    // Yalnızca hayvanın sahibi veya Admin görebilir
+    // Başkasının hayvanı için de 404 döner, böylece kaydın varlığı belli olmaz
     [Authorize(AuthenticationSchemes = ApiAuth.Scheme)]
     [HttpGet("pets/{petId:int}/history")]
-    public async Task<IActionResult> GetPetHistory(int petId)
+    public async Task<ActionResult<PetHistoryDto>> GetPetHistory(int petId)
     {
-        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        var isAdmin = User.IsInRole("Admin");
+        var history = await _clinicService.GetPetHistoryAsync(petId, OwnerFilter);
 
-        // Başkasının hayvanı için de 404 döner, böylece kaydın varlığı belli olmaz
-        var pet = await _context.Pets
-            .Where(p => p.Id == petId && (isAdmin || p.OwnerId == userId))
-            .Select(p => new
-            {
-                p.Id,
-                p.Name,
-                p.Species,
-                p.Breed,
-                BirthDate = p.BirthDate.ToString("yyyy-MM-dd"),
-                p.WeightKg
-            })
-            .FirstOrDefaultAsync();
-
-        if (pet == null)
+        if (history == null)
             return NotFound(new { message = "Evcil hayvan bulunamadı." });
 
-        var appointments = await _context.Appointments
-            .Where(a => a.PetId == petId)
-            .OrderByDescending(a => a.AppointmentDate)
-            .Select(a => new
-            {
-                a.Id,
-                Date = a.AppointmentDate.ToString("yyyy-MM-dd"),
-                Time = $"{a.StartTime:hh\\:mm} - {a.EndTime:hh\\:mm}",
-                ServiceName = a.VetService != null ? a.VetService.Name : null,
-                VeterinarianName = a.Veterinarian != null ? a.Veterinarian.FullName : null,
-                Status = a.Status.ToString(),
-                a.ExaminationNotes
-            })
-            .ToListAsync();
-
-        var vaccinations = await _context.VaccinationRecords
-            .Where(vr => vr.PetId == petId)
-            .OrderByDescending(vr => vr.AdministeredDate)
-            .Select(vr => new
-            {
-                vr.Id,
-                vr.VaccineName,
-                AdministeredDate = vr.AdministeredDate.ToString("yyyy-MM-dd"),
-                NextDueDate = vr.NextDueDate.HasValue ? vr.NextDueDate.Value.ToString("yyyy-MM-dd") : null,
-                VeterinarianName = vr.Veterinarian != null ? vr.Veterinarian.FullName : null,
-                vr.Notes
-            })
-            .ToListAsync();
-
-        return Ok(new
-        {
-            Pet = pet,
-            Appointments = appointments,
-            Vaccinations = vaccinations
-        });
+        return Ok(history);
     }
 
-    // GET: /api/clinic/stats
+    // GET: /api/clinic/appointments/5
+    [Authorize(AuthenticationSchemes = ApiAuth.Scheme)]
+    [HttpGet("appointments/{id:int}")]
+    public async Task<ActionResult<AppointmentDto>> GetAppointment(int id)
+    {
+        var appointment = await _clinicService.GetAppointmentAsync(id, OwnerFilter);
+
+        if (appointment == null)
+            return NotFound(new { message = "Randevu bulunamadı." });
+
+        return Ok(appointment);
+    }
+
+    // POST: /api/clinic/appointments
+    [Authorize(AuthenticationSchemes = ApiAuth.Scheme)]
+    [HttpPost("appointments")]
+    public async Task<ActionResult<AppointmentDto>> CreateAppointment(CreateAppointmentDto dto)
+    {
+        // Eksik veya hatalı alanlarda [ApiController] buraya gelmeden 400 döndürür
+        var startTime = TimeSpan.ParseExact(dto.StartTime, @"hh\:mm", CultureInfo.InvariantCulture);
+
+        var result = await _appointmentService.CreateAsync(CurrentUserId, new CreateAppointmentRequest(
+            dto.PetId,
+            dto.VeterinarianId,
+            dto.ServiceId,
+            dto.Date!.Value.ToDateTime(TimeOnly.MinValue),
+            startTime,
+            dto.OwnerNotes));
+
+        if (!result.Success)
+            return BadRequest(new { message = result.Error });
+
+        // 201 Created: yeni kaydın adresi Location başlığında döner
+        var id = result.Appointment!.Id;
+        return CreatedAtAction(nameof(GetAppointment), new { id }, await _clinicService.GetAppointmentAsync(id));
+    }
+
+    // GET: /api/clinic/stats (hizmet türüne göre randevu sayısı ve ciro)
     [Authorize(AuthenticationSchemes = ApiAuth.Scheme, Roles = "Admin")]
     [HttpGet("stats")]
-    public async Task<IActionResult> GetClinicStats()
+    public async Task<ActionResult<ClinicStatsDto>> GetStats()
     {
-        var totalAppointments = await _context.Appointments.CountAsync();
-        var completedAppointments = await _context.Appointments.CountAsync(a => a.Status == AppointmentStatus.Completed);
-        var totalRevenue = await _context.Appointments
-            .Where(a => a.Status == AppointmentStatus.Completed)
-            .SumAsync(a => (decimal?)a.Price) ?? 0m;
-
-        var topServices = await _context.Appointments
-            .Where(a => a.VetService != null)
-            .GroupBy(a => a.VetService!.Name)
-            .Select(g => new
-            {
-                ServiceName = g.Key,
-                AppointmentCount = g.Count(),
-                TotalRevenue = g.Where(x => x.Status == AppointmentStatus.Completed).Sum(x => x.Price)
-            })
-            .OrderByDescending(x => x.AppointmentCount)
-            .ToListAsync();
-
-        return Ok(new
-        {
-            TotalVeterinarians = await _context.Veterinarians.CountAsync(),
-            TotalPets = await _context.Pets.CountAsync(),
-            TotalAppointments = totalAppointments,
-            CompletedAppointments = completedAppointments,
-            CompletedRevenue = totalRevenue,
-            ServiceBreakdown = topServices
-        });
+        return Ok(await _clinicService.GetStatsAsync());
     }
 }

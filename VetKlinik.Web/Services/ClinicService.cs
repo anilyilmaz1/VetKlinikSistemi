@@ -9,12 +9,15 @@ namespace VetKlinik.Web.Services;
 public interface IClinicService
 {
     Task<List<VeterinarianDto>> GetVeterinariansAsync(string? specialization);
+    Task<List<ServiceDto>> GetServicesAsync(decimal? maxPrice);
     Task<bool> ServiceExistsAsync(int serviceId);
     Task<List<AvailableVeterinarianDto>> GetAvailableVeterinariansAsync(int serviceId, DateTime date);
     Task<List<Pet>> FindPetsAsync(string ownerId, string petName);
     Task<List<VaccinationDto>> GetVaccinationsAsync(int petId);
     Task<List<AppointmentDto>> GetAppointmentsAsync(int petId);
-    Task<AppointmentDto?> GetAppointmentAsync(int appointmentId);
+    Task<AppointmentDto?> GetAppointmentAsync(int appointmentId, string? ownerId = null);
+    Task<PetHistoryDto?> GetPetHistoryAsync(int petId, string? ownerId);
+    Task<ClinicStatsDto> GetStatsAsync();
 }
 
 // Okuma işlemleri: REST API ve MCP araçları aynı sorguları buradan kullanır
@@ -61,6 +64,17 @@ public class ClinicService : IClinicService
                 .Where(vs => vs.VetService != null)
                 .Select(vs => ToDto(vs.VetService!))
                 .ToList())).ToList();
+    }
+
+    public async Task<List<ServiceDto>> GetServicesAsync(decimal? maxPrice)
+    {
+        var query = _context.VetServices.AsNoTracking();
+
+        if (maxPrice.HasValue)
+            query = query.Where(s => s.Price <= maxPrice.Value);
+
+        var services = await query.OrderBy(s => s.Price).ToListAsync();
+        return services.Select(ToDto).ToList();
     }
 
     public Task<bool> ServiceExistsAsync(int serviceId) =>
@@ -137,12 +151,52 @@ public class ClinicService : IClinicService
         return appointments.Select(ToDto).ToList();
     }
 
-    public async Task<AppointmentDto?> GetAppointmentAsync(int appointmentId)
+    // ownerId verilirse yalnızca o kullanıcının randevusu döner (null: kısıtlama yok)
+    public async Task<AppointmentDto?> GetAppointmentAsync(int appointmentId, string? ownerId = null)
     {
         var appointment = await AppointmentsWithDetails()
-            .FirstOrDefaultAsync(a => a.Id == appointmentId);
+            .FirstOrDefaultAsync(a => a.Id == appointmentId && (ownerId == null || a.Pet!.OwnerId == ownerId));
 
         return appointment == null ? null : ToDto(appointment);
+    }
+
+    public async Task<PetHistoryDto?> GetPetHistoryAsync(int petId, string? ownerId)
+    {
+        var pet = await _context.Pets
+            .AsNoTracking()
+            .FirstOrDefaultAsync(p => p.Id == petId && (ownerId == null || p.OwnerId == ownerId));
+
+        if (pet == null)
+            return null;
+
+        return new PetHistoryDto(
+            new PetDto(pet.Id, pet.Name, pet.Species, pet.Breed, DateOnly.FromDateTime(pet.BirthDate), pet.WeightKg),
+            await GetAppointmentsAsync(petId),
+            await GetVaccinationsAsync(petId));
+    }
+
+    // Ciroya yalnızca tamamlanan randevular dahildir
+    public async Task<ClinicStatsDto> GetStatsAsync()
+    {
+        var services = await _context.Appointments
+            .GroupBy(a => a.VetService!.Name)
+            .Select(g => new
+            {
+                Name = g.Key,
+                Count = g.Count(),
+                Completed = g.Sum(a => a.Status == AppointmentStatus.Completed ? 1 : 0),
+                Revenue = g.Sum(a => a.Status == AppointmentStatus.Completed ? a.Price : 0m)
+            })
+            .OrderByDescending(x => x.Count)
+            .ToListAsync();
+
+        return new ClinicStatsDto(
+            await _context.Veterinarians.CountAsync(),
+            await _context.Pets.CountAsync(),
+            services.Sum(s => s.Count),
+            services.Sum(s => s.Completed),
+            services.Sum(s => s.Revenue),
+            services.Select(s => new ServiceReportDto(s.Name, s.Count, s.Revenue)).ToList());
     }
 
     private IQueryable<Appointment> AppointmentsWithDetails() =>

@@ -1,5 +1,7 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using VetKlinik.Web.Controllers.Api;
 using VetKlinik.Web.Data;
 using VetKlinik.Web.Mcp;
 using VetKlinik.Web.Models.Entities;
@@ -33,6 +35,13 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.AccessDeniedPath = "/Account/AccessDenied";
 });
 
+// REST API ve MCP istemcileri çerez yerine token ile giriş yapar
+builder.Services.AddAuthentication()
+    .AddBearerToken(ApiAuth.Scheme, options =>
+    {
+        options.BearerTokenExpiration = TimeSpan.FromHours(8);
+    });
+
 builder.Services.AddControllersWithViews();
 
 // Ortak servis katmanı (MVC, REST API ve MCP aynı iş kurallarını kullanır)
@@ -62,8 +71,9 @@ app.UseAuthorization();
 
 app.MapStaticAssets();
 
-// MCP Uç Noktası (http://localhost:5129/mcp)
-app.MapMcp("/mcp");
+// MCP Uç Noktası (http://localhost:5150/mcp) - geçerli token olmadan erişilemez
+app.MapMcp("/mcp")
+    .RequireAuthorization(new AuthorizeAttribute { AuthenticationSchemes = ApiAuth.Scheme });
 
 app.MapControllerRoute(
     name: "default",

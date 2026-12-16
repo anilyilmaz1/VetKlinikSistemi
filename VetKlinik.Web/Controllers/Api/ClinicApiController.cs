@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using VetKlinik.Web.Data;
@@ -130,11 +132,17 @@ public class ClinicApiController : ControllerBase
     }
 
     // GET: /api/clinic/pets/1/history
+    // Yalnızca hayvanın sahibi veya Admin görebilir
+    [Authorize(AuthenticationSchemes = ApiAuth.Scheme)]
     [HttpGet("pets/{petId:int}/history")]
     public async Task<IActionResult> GetPetHistory(int petId)
     {
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var isAdmin = User.IsInRole("Admin");
+
+        // Başkasının hayvanı için de 404 döner, böylece kaydın varlığı belli olmaz
         var pet = await _context.Pets
-            .Where(p => p.Id == petId)
+            .Where(p => p.Id == petId && (isAdmin || p.OwnerId == userId))
             .Select(p => new
             {
                 p.Id,
@@ -187,6 +195,7 @@ public class ClinicApiController : ControllerBase
     }
 
     // GET: /api/clinic/stats
+    [Authorize(AuthenticationSchemes = ApiAuth.Scheme, Roles = "Admin")]
     [HttpGet("stats")]
     public async Task<IActionResult> GetClinicStats()
     {

@@ -7,6 +7,7 @@ using VetKlinik.Web.Data;
 using VetKlinik.Web.Models.Entities;
 using VetKlinik.Web.Models.Enums;
 using VetKlinik.Web.Models.ViewModels;
+using VetKlinik.Web.Services;
 
 namespace VetKlinik.Web.Controllers;
 
@@ -15,11 +16,16 @@ public class AppointmentController : Controller
 {
     private readonly ApplicationDbContext _context;
     private readonly UserManager<ApplicationUser> _userManager;
+    private readonly IAppointmentService _appointmentService;
 
-    public AppointmentController(ApplicationDbContext context, UserManager<ApplicationUser> userManager)
+    public AppointmentController(
+        ApplicationDbContext context,
+        UserManager<ApplicationUser> userManager,
+        IAppointmentService appointmentService)
     {
         _context = context;
         _userManager = userManager;
+        _appointmentService = appointmentService;
     }
 
     // GET: /Appointment
@@ -100,91 +106,24 @@ public class AppointmentController : Controller
         if (string.IsNullOrEmpty(userId))
             return Challenge();
 
-        // Evcil hayvan sahiplik kontrolü
-        var pet = await _context.Pets
-            .FirstOrDefaultAsync(p => p.Id == model.PetId && p.OwnerId == userId);
-
-        if (pet == null)
+        if (ModelState.IsValid)
         {
-            ModelState.AddModelError(nameof(model.PetId), "Geçersiz evcil hayvan seçimi.");
-        }
+            // Tüm iş kuralları (sahiplik, çalışma saati, çakışma) servis katmanında
+            var result = await _appointmentService.CreateAsync(userId, new CreateAppointmentRequest(
+                model.PetId,
+                model.VeterinarianId,
+                model.VetServiceId,
+                model.AppointmentDate,
+                model.StartTime,
+                model.OwnerNotes));
 
-        // Tarih kontrolü
-        if (model.AppointmentDate.Date < DateTime.Today)
-        {
-            ModelState.AddModelError(nameof(model.AppointmentDate), "Geçmiş bir tarihe randevu alınamaz.");
-        }
-        else if (model.AppointmentDate.Date == DateTime.Today && model.StartTime <= DateTime.Now.TimeOfDay)
-        {
-            ModelState.AddModelError(nameof(model.StartTime), "Bugün için geçmiş bir saat seçilemez.");
-        }
-
-        // Hekim ve hizmet eşleşme kontrolü
-        var vetServiceLink = await _context.VeterinarianServices
-            .Include(vs => vs.VetService)
-            .FirstOrDefaultAsync(vs => vs.VeterinarianId == model.VeterinarianId && vs.VetServiceId == model.VetServiceId);
-
-        if (vetServiceLink == null || vetServiceLink.VetService == null)
-        {
-            ModelState.AddModelError(nameof(model.VetServiceId), "Seçilen veteriner hekim bu hizmeti vermemektedir.");
-        }
-
-        if (ModelState.IsValid && vetServiceLink?.VetService != null)
-        {
-            var service = vetServiceLink.VetService;
-            var endTime = model.StartTime.Add(TimeSpan.FromMinutes(service.DurationMinutes));
-
-            // Hekimin ilgili gündeki çalışma saati kontrolü
-            var availability = await _context.VeterinarianAvailabilities
-                .FirstOrDefaultAsync(va =>
-                    va.VeterinarianId == model.VeterinarianId &&
-                    va.DayOfWeek == model.AppointmentDate.DayOfWeek &&
-                    va.IsAvailable);
-
-            if (availability == null || model.StartTime < availability.StartTime || endTime > availability.EndTime)
+            if (result.Success)
             {
-                ModelState.AddModelError(nameof(model.StartTime), "Seçilen saat dilimi veteriner hekimin çalışma saatleri dışındadır.");
+                TempData["SuccessMessage"] = "Randevu talebiniz başarıyla oluşturuldu. Hekim onayı bekleniyor.";
+                return RedirectToAction(nameof(Index));
             }
-            else
-            {
-                // Çakışan aktif randevu kontrolü
-                var hasConflict = await _context.Appointments
-                    .AnyAsync(a =>
-                        a.VeterinarianId == model.VeterinarianId &&
-                        a.AppointmentDate.Date == model.AppointmentDate.Date &&
-                        a.Status != AppointmentStatus.Cancelled &&
-                        a.Status != AppointmentStatus.Rejected &&
-                        model.StartTime < a.EndTime &&
-                        endTime > a.StartTime);
 
-                if (hasConflict)
-                {
-                    ModelState.AddModelError(nameof(model.StartTime), "Seçilen saat dilimi az önce doldu. Lütfen başka bir saat seçiniz.");
-                }
-                else
-                {
-                    var appointment = new Appointment
-                    {
-                        PetId = model.PetId,
-                        VeterinarianId = model.VeterinarianId,
-                        VetServiceId = model.VetServiceId,
-                        AppointmentDate = model.AppointmentDate.Date,
-                        StartTime = model.StartTime,
-                        EndTime = endTime,
-                        DurationMinutes = service.DurationMinutes,
-                        Price = service.Price,
-                        Status = AppointmentStatus.Pending,
-                        OwnerNotes = model.OwnerNotes?.Trim(),
-                        CreatedAt = DateTime.UtcNow
-                    };
-
-                    _context.Appointments.Add(appointment);
-                    await _context.SaveChangesAsync();
-
-                    TempData["SuccessMessage"] = "Randevu talebiniz başarıyla oluşturuldu. Hekim onayı bekleniyor.";
-                    return RedirectToAction(nameof(Index));
-                }
-            }
+            ModelState.AddModelError(result.Field!, result.Error!);
         }
 
         await PopulateDropdownsAsync(model, userId);
@@ -241,60 +180,13 @@ public class AppointmentController : Controller
     [HttpGet]
     public async Task<IActionResult> GetAvailableSlots(int veterinarianId, int vetServiceId, DateTime date)
     {
-        if (date.Date < DateTime.Today)
-            return Json(Array.Empty<object>());
+        var slots = await _appointmentService.GetAvailableSlotsAsync(veterinarianId, vetServiceId, date);
 
-        var vetServiceLink = await _context.VeterinarianServices
-            .Include(vs => vs.VetService)
-            .FirstOrDefaultAsync(vs => vs.VeterinarianId == veterinarianId && vs.VetServiceId == vetServiceId);
-
-        if (vetServiceLink?.VetService == null)
-            return Json(Array.Empty<object>());
-
-        var availability = await _context.VeterinarianAvailabilities
-            .FirstOrDefaultAsync(va =>
-                va.VeterinarianId == veterinarianId &&
-                va.DayOfWeek == date.DayOfWeek &&
-                va.IsAvailable);
-
-        if (availability == null)
-            return Json(Array.Empty<object>());
-
-        var duration = TimeSpan.FromMinutes(vetServiceLink.VetService.DurationMinutes);
-        var step = TimeSpan.FromMinutes(30);
-
-        var existingAppointments = await _context.Appointments
-            .Where(a =>
-                a.VeterinarianId == veterinarianId &&
-                a.AppointmentDate.Date == date.Date &&
-                a.Status != AppointmentStatus.Cancelled &&
-                a.Status != AppointmentStatus.Rejected)
-            .Select(a => new { a.StartTime, a.EndTime })
-            .ToListAsync();
-
-        var slots = new List<object>();
-        var current = availability.StartTime;
-        var nowTime = DateTime.Now.TimeOfDay;
-
-        while (current.Add(duration) <= availability.EndTime)
+        return Json(slots.Select(slot => new
         {
-            var slotEnd = current.Add(duration);
-            var isPastToday = date.Date == DateTime.Today && current <= nowTime;
-            var isConflict = existingAppointments.Any(a => current < a.EndTime && slotEnd > a.StartTime);
-
-            if (!isPastToday && !isConflict)
-            {
-                slots.Add(new
-                {
-                    value = current.ToString(@"hh\:mm\:ss"),
-                    text = $"{current:hh\\:mm} - {slotEnd:hh\\:mm}"
-                });
-            }
-
-            current = current.Add(step);
-        }
-
-        return Json(slots);
+            value = slot.Start.ToString(@"hh\:mm\:ss"),
+            text = $"{slot.Start:hh\\:mm} - {slot.End:hh\\:mm}"
+        }));
     }
 
     private async Task PopulateDropdownsAsync(AppointmentCreateViewModel model, string userId)

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using VetKlinik.Web.Data;
 using VetKlinik.Web.Mcp;
 using VetKlinik.Web.Models.Entities;
+using VetKlinik.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -33,6 +34,9 @@ builder.Services.ConfigureApplicationCookie(options =>
 });
 
 builder.Services.AddControllersWithViews();
+
+// Ortak servis katmanı (MVC, REST API ve MCP aynı iş kurallarını kullanır)
+builder.Services.AddScoped<IAppointmentService, AppointmentService>();
 
 // MCP Sunucusu ve Klinik Yapay Zekâ Araçları Kaydı
 builder.Services.AddMcpServer()

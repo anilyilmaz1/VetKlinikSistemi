@@ -5,7 +5,6 @@ using VetKlinik.Web.Models.Enums;
 
 namespace VetKlinik.Web.Services;
 
-// Randevu oluşturmak için gereken bilgiler (MVC, API ve MCP aynı modeli kullanır)
 public record CreateAppointmentRequest(
     int PetId,
     int VeterinarianId,
@@ -14,7 +13,6 @@ public record CreateAppointmentRequest(
     TimeSpan StartTime,
     string? OwnerNotes);
 
-// İşlem sonucu: başarılıysa Appointment dolu, değilse hata mesajı ve hatalı alan dolu
 public record AppointmentResult(Appointment? Appointment, string? Error, string? Field)
 {
     public bool Success => Appointment != null;
@@ -45,7 +43,6 @@ public class AppointmentService : IAppointmentService
 
     public async Task<AppointmentResult> CreateAsync(string ownerId, CreateAppointmentRequest request)
     {
-        // 1. Hayvan gerçekten bu kullanıcıya mı ait?
         var ownsPet = await _context.Pets
             .AnyAsync(p => p.Id == request.PetId && p.OwnerId == ownerId);
 
@@ -55,14 +52,12 @@ public class AppointmentService : IAppointmentService
         if (request.OwnerNotes?.Trim().Length > 400)
             return AppointmentResult.Fail(nameof(request.OwnerNotes), "Not en fazla 400 karakter olabilir.");
 
-        // 2. Tarih, hizmet, çalışma saati ve çakışma kontrolleri
         var check = await CheckSlotAsync(
             request.VeterinarianId, request.VetServiceId, request.AppointmentDate.Date, request.StartTime);
 
         if (check.Service == null)
             return AppointmentResult.Fail(check.Field, check.Error);
 
-        // 3. Tüm kurallar sağlandı: randevu "Bekliyor" durumunda oluşur
         var appointment = new Appointment
         {
             PetId = request.PetId,
@@ -111,7 +106,6 @@ public class AppointmentService : IAppointmentService
         appointment.DurationMinutes = check.Service.DurationMinutes;
         appointment.OwnerNotes = ownerNotes?.Trim();
 
-        // Hekim yeni saati görmediği için randevu yeniden onaya düşer
         appointment.Status = AppointmentStatus.Pending;
 
         await _context.SaveChangesAsync();
@@ -147,7 +141,6 @@ public class AppointmentService : IAppointmentService
         return slots;
     }
 
-    // Oluşturma ve saat değiştirmenin ortak kuralları. Saat uygunsa Service dolu, değilse Error dolu döner.
     private async Task<(VetService? Service, string Field, string Error)> CheckSlotAsync(
         int veterinarianId, int vetServiceId, DateTime date, TimeSpan startTime, int? excludeAppointmentId = null)
     {
@@ -157,20 +150,17 @@ public class AppointmentService : IAppointmentService
         if (date == DateTime.Today && startTime <= DateTime.Now.TimeOfDay)
             return (null, nameof(Appointment.StartTime), "Bugün için geçmiş bir saat seçilemez.");
 
-        // Hekim bu hizmeti veriyor mu?
         var service = await FindServiceOfVetAsync(veterinarianId, vetServiceId);
 
         if (service == null)
             return (null, nameof(Appointment.VetServiceId), "Seçilen veteriner hekim bu hizmeti vermemektedir.");
 
-        // Hekim o gün ve saatte çalışıyor mu?
         var endTime = EndTimeOf(startTime, service);
         var availability = await FindAvailabilityAsync(veterinarianId, date);
 
         if (availability == null || startTime < availability.StartTime || endTime > availability.EndTime)
             return (null, nameof(Appointment.StartTime), "Seçilen saat dilimi veteriner hekimin çalışma saatleri dışındadır.");
 
-        // Hekimin başka bir aktif randevusuyla çakışıyor mu?
         var booked = await GetBookedSlotsAsync(veterinarianId, date, excludeAppointmentId);
 
         if (HasConflict(booked, startTime, endTime))
@@ -179,11 +169,9 @@ public class AppointmentService : IAppointmentService
         return (service, string.Empty, string.Empty);
     }
 
-    // Bitiş saati hizmet süresinden hesaplanır
     private static TimeSpan EndTimeOf(TimeSpan startTime, VetService service) =>
         startTime.Add(TimeSpan.FromMinutes(service.DurationMinutes));
 
-    // İki aralık, biri diğeri bitmeden başlıyorsa çakışır
     private static bool HasConflict(List<TimeSlot> booked, TimeSpan start, TimeSpan end) =>
         booked.Any(b => start < b.End && end > b.Start);
 
@@ -201,8 +189,6 @@ public class AppointmentService : IAppointmentService
             .FirstOrDefaultAsync(va => va.VeterinarianId == veterinarianId && va.DayOfWeek == day && va.IsAvailable);
     }
 
-    // İptal edilen ve reddedilen randevular saati doldurmaz.
-    // Saat değiştirirken randevunun kendisi (excludeAppointmentId) çakışma sayılmaz.
     private Task<List<TimeSlot>> GetBookedSlotsAsync(int veterinarianId, DateTime date, int? excludeAppointmentId)
     {
         var day = date.Date;

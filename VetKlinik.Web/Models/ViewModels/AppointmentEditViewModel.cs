@@ -18,8 +18,6 @@ public class AppointmentEditViewModel
     [StringLength(400, ErrorMessage = "Not en fazla 400 karakter olabilir.")]
     [Display(Name = "Hekime Not (Opsiyonel)")]
     public string? OwnerNotes { get; set; }
-
-    // Yalnızca ekranda gösterilir, formdan alınmaz
     public int VeterinarianId { get; set; }
     public int VetServiceId { get; set; }
     public string? PetName { get; set; }

@@ -9,11 +9,9 @@ using VetKlinik.Web.Services;
 
 namespace VetKlinik.Web.Mcp;
 
-// Araçlar veritabanına doğrudan erişmez; MVC ve REST API ile aynı servisleri çağırır
 [McpServerToolType]
 public class ClinicMcpTools
 {
-    // Türkçe karakterler \u0131 gibi kodlara dönüşmesin
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         WriteIndented = true,
@@ -34,7 +32,6 @@ public class ClinicMcpTools
         _httpContextAccessor = httpContextAccessor;
     }
 
-    // Kullanıcı parametreden değil token'dan okunur; istemci başkası adına işlem yapamaz
     private string CurrentUserId =>
         _httpContextAccessor.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier)
         ?? throw new InvalidOperationException("Giriş yapmış kullanıcı bulunamadı.");
@@ -110,7 +107,6 @@ public class ClinicMcpTools
         if (pet == null)
             return error;
 
-        // Site üzerinden alınan randevuyla aynı metot, aynı kurallar
         var result = await _appointmentService.CreateAsync(
             CurrentUserId,
             new CreateAppointmentRequest(pet.Id, hekimId, hizmetId, date, time, aciklama));

@@ -25,7 +25,6 @@ public class PetController : Controller
         _env = env;
     }
 
-    // GET: /Pet
     public async Task<IActionResult> Index()
     {
         var userId = _userManager.GetUserId(User);
@@ -37,7 +36,6 @@ public class PetController : Controller
         return View(pets);
     }
 
-    // GET: /Pet/Details/5 (Aşı Karnesi ve Muayene Geçmişi)
     [HttpGet]
     public async Task<IActionResult> Details(int id)
     {
@@ -65,14 +63,12 @@ public class PetController : Controller
         return View(pet);
     }
 
-    // GET: /Pet/Create
     [HttpGet]
     public IActionResult Create()
     {
         return View(new PetViewModel());
     }
 
-    // POST: /Pet/Create
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Create(PetViewModel model)
@@ -104,7 +100,6 @@ public class PetController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    // GET: /Pet/Edit/5
     [HttpGet]
     public async Task<IActionResult> Edit(int id)
     {
@@ -129,7 +124,6 @@ public class PetController : Controller
         return View(model);
     }
 
-    // POST: /Pet/Edit/5
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(int id, PetViewModel model)
@@ -165,7 +159,6 @@ public class PetController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    // POST: /Pet/Delete/5
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete(int id)

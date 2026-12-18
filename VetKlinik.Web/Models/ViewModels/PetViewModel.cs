@@ -5,7 +5,7 @@ namespace VetKlinik.Web.Models.ViewModels;
 public class PetViewModel : IValidatableObject
 {
     private static readonly string[] AllowedExtensions = [".jpg", ".jpeg", ".png", ".webp"];
-    private const long MaxPhotoSize = 2 * 1024 * 1024; // 2 MB
+    private const long MaxPhotoSize = 2 * 1024 * 1024; 
 
     public int Id { get; set; }
 
@@ -39,7 +39,6 @@ public class PetViewModel : IValidatableObject
     [Display(Name = "Evcil Hayvan Fotoğrafı (İsteğe Bağlı)")]
     public IFormFile? PhotoFile { get; set; }
 
-    // Sunucu tarafı kontrol: hem ekleme hem düzenleme formunda otomatik çalışır
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (BirthDate.Date > DateTime.Today)

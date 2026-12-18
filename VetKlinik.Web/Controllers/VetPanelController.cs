@@ -32,7 +32,6 @@ public class VetPanelController : Controller
             .FirstOrDefaultAsync(v => v.UserId == userId);
     }
 
-    // GET: /VetPanel
     public async Task<IActionResult> Index(AppointmentStatus? status)
     {
         var vet = await GetCurrentVeterinarianAsync();
@@ -72,7 +71,6 @@ public class VetPanelController : Controller
         return View(appointments);
     }
 
-    // POST: /VetPanel/Approve/5
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Approve(int id)
@@ -100,7 +98,6 @@ public class VetPanelController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    // POST: /VetPanel/Reject/5
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Reject(int id)
@@ -128,7 +125,6 @@ public class VetPanelController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    // GET: /VetPanel/Examine/5
     public async Task<IActionResult> Examine(int id)
     {
         var vet = await GetCurrentVeterinarianAsync();
@@ -171,7 +167,6 @@ public class VetPanelController : Controller
         return View(model);
     }
 
-    // POST: /VetPanel/CompleteExamination
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> CompleteExamination(int appointmentId, string? examinationNotes)
@@ -206,7 +201,6 @@ public class VetPanelController : Controller
         return RedirectToAction(nameof(Index));
     }
 
-    // POST: /VetPanel/AddVaccination
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> AddVaccination([Bind(Prefix = "NewVaccination")] VetVaccinationInputModel input)
@@ -256,7 +250,6 @@ public class VetPanelController : Controller
         return RedirectToAction(nameof(Examine), new { id = input.AppointmentId });
     }
 
-    // GET: /VetPanel/EditVaccination/5?appointmentId=3
     public async Task<IActionResult> EditVaccination(int id, int appointmentId)
     {
         var vet = await GetCurrentVeterinarianAsync();
@@ -284,7 +277,6 @@ public class VetPanelController : Controller
         return View(model);
     }
 
-    // POST: /VetPanel/EditVaccination/5
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> EditVaccination(int id, VetVaccinationEditViewModel model)
@@ -325,7 +317,6 @@ public class VetPanelController : Controller
         return RedirectToAction(nameof(Examine), new { id = model.AppointmentId });
     }
 
-    // POST: /VetPanel/DeleteVaccination
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteVaccination(int id, int appointmentId)
@@ -348,7 +339,6 @@ public class VetPanelController : Controller
         return RedirectToAction(nameof(Examine), new { id = appointmentId });
     }
 
-    // GET: /VetPanel/Availabilities
     public async Task<IActionResult> Availabilities()
     {
         var vet = await GetCurrentVeterinarianAsync();
@@ -387,7 +377,6 @@ public class VetPanelController : Controller
         return View(model);
     }
 
-    // POST: /VetPanel/Availabilities
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Availabilities(List<VetAvailabilityItemViewModel> model)
@@ -444,7 +433,6 @@ public class VetPanelController : Controller
         return RedirectToAction(nameof(Availabilities));
     }
 
-    // Tamamlanan randevunun notu sonradan düzeltilebilir
     private static bool CanExamine(Appointment appointment) =>
         appointment.Status == AppointmentStatus.Approved || appointment.Status == AppointmentStatus.Completed;
 

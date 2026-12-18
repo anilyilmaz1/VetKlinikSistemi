@@ -2,7 +2,6 @@ using System.ComponentModel.DataAnnotations;
 
 namespace VetKlinik.Web.Models.Dtos;
 
-// DTO: Veritabanı entity'si yerine dışarıya yalnızca gerekli alanları gönderen sınıflar
 
 public record ServiceDto(int Id, string Name, string? Description, decimal Price, int DurationMinutes);
 
@@ -54,7 +53,6 @@ public record ClinicStatsDto(
     decimal TotalRevenue,
     List<ServiceReportDto> Services);
 
-// POST /api/clinic/appointments isteğinin gövdesi
 public class CreateAppointmentDto
 {
     [Range(1, int.MaxValue, ErrorMessage = "Evcil hayvan seçiniz.")]

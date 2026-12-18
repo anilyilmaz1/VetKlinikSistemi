@@ -20,7 +20,6 @@ public interface IClinicService
     Task<ClinicStatsDto> GetStatsAsync();
 }
 
-// Okuma işlemleri: REST API ve MCP araçları aynı sorguları buradan kullanır
 public class ClinicService : IClinicService
 {
     private readonly ApplicationDbContext _context;
@@ -80,7 +79,6 @@ public class ClinicService : IClinicService
     public Task<bool> ServiceExistsAsync(int serviceId) =>
         _context.VetServices.AnyAsync(s => s.Id == serviceId);
 
-    // Hizmeti veren ve o gün en az bir boş saati olan hekimler
     public async Task<List<AvailableVeterinarianDto>> GetAvailableVeterinariansAsync(int serviceId, DateTime date)
     {
         var vets = await _context.Veterinarians
@@ -93,7 +91,6 @@ public class ClinicService : IClinicService
 
         foreach (var vet in vets)
         {
-            // Boş saat hesabı tek yerde: AppointmentService
             var slots = await _appointmentService.GetAvailableSlotsAsync(vet.Id, serviceId, date);
 
             if (slots.Count > 0)
@@ -108,7 +105,6 @@ public class ClinicService : IClinicService
         return result;
     }
 
-    // Yalnızca verilen kullanıcının hayvanlarında arar
     public Task<List<Pet>> FindPetsAsync(string ownerId, string petName)
     {
         var name = petName.Trim();
@@ -151,7 +147,6 @@ public class ClinicService : IClinicService
         return appointments.Select(ToDto).ToList();
     }
 
-    // ownerId verilirse yalnızca o kullanıcının randevusu döner (null: kısıtlama yok)
     public async Task<AppointmentDto?> GetAppointmentAsync(int appointmentId, string? ownerId = null)
     {
         var appointment = await AppointmentsWithDetails()
@@ -175,7 +170,6 @@ public class ClinicService : IClinicService
             await GetVaccinationsAsync(petId));
     }
 
-    // Ciroya yalnızca tamamlanan randevular dahildir
     public async Task<ClinicStatsDto> GetStatsAsync()
     {
         var services = await _context.Appointments

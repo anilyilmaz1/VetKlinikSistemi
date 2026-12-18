@@ -22,17 +22,14 @@ public class ClinicApiController : ControllerBase
 
     private string CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
-    // Admin tüm kayıtları görebilir (null), diğer kullanıcılar yalnızca kendininkini
     private string? OwnerFilter => User.IsInRole("Admin") ? null : CurrentUserId;
 
-    // GET: /api/clinic/veterinarians?specialization=Cerrahi
     [HttpGet("veterinarians")]
     public async Task<ActionResult<List<VeterinarianDto>>> GetVeterinarians([FromQuery] string? specialization)
     {
         return Ok(await _clinicService.GetVeterinariansAsync(specialization));
     }
 
-    // GET: /api/clinic/services?maxPrice=1000
     [HttpGet("services")]
     public async Task<ActionResult<List<ServiceDto>>> GetServices([FromQuery] decimal? maxPrice)
     {
@@ -42,7 +39,6 @@ public class ClinicApiController : ControllerBase
         return Ok(await _clinicService.GetServicesAsync(maxPrice));
     }
 
-    // GET: /api/clinic/available-veterinarians?serviceId=1&date=2026-12-21
     [HttpGet("available-veterinarians")]
     public async Task<ActionResult<List<AvailableVeterinarianDto>>> GetAvailableVeterinarians(
         [FromQuery] int? serviceId,
@@ -61,8 +57,6 @@ public class ClinicApiController : ControllerBase
         return Ok(await _clinicService.GetAvailableVeterinariansAsync(serviceId.Value, day));
     }
 
-    // GET: /api/clinic/pets/1/history
-    // Başkasının hayvanı için de 404 döner, böylece kaydın varlığı belli olmaz
     [Authorize(AuthenticationSchemes = ApiAuth.Scheme)]
     [HttpGet("pets/{petId:int}/history")]
     public async Task<ActionResult<PetHistoryDto>> GetPetHistory(int petId)
@@ -75,7 +69,6 @@ public class ClinicApiController : ControllerBase
         return Ok(history);
     }
 
-    // GET: /api/clinic/appointments/5
     [Authorize(AuthenticationSchemes = ApiAuth.Scheme)]
     [HttpGet("appointments/{id:int}")]
     public async Task<ActionResult<AppointmentDto>> GetAppointment(int id)
@@ -88,12 +81,10 @@ public class ClinicApiController : ControllerBase
         return Ok(appointment);
     }
 
-    // POST: /api/clinic/appointments
     [Authorize(AuthenticationSchemes = ApiAuth.Scheme)]
     [HttpPost("appointments")]
     public async Task<ActionResult<AppointmentDto>> CreateAppointment(CreateAppointmentDto dto)
     {
-        // Eksik veya hatalı alanlarda [ApiController] buraya gelmeden 400 döndürür
         var startTime = TimeSpan.ParseExact(dto.StartTime, @"hh\:mm", CultureInfo.InvariantCulture);
 
         var result = await _appointmentService.CreateAsync(CurrentUserId, new CreateAppointmentRequest(
@@ -107,12 +98,10 @@ public class ClinicApiController : ControllerBase
         if (!result.Success)
             return BadRequest(new { message = result.Error });
 
-        // 201 Created: yeni kaydın adresi Location başlığında döner
         var id = result.Appointment!.Id;
         return CreatedAtAction(nameof(GetAppointment), new { id }, await _clinicService.GetAppointmentAsync(id));
     }
 
-    // GET: /api/clinic/stats (hizmet türüne göre randevu sayısı ve ciro)
     [Authorize(AuthenticationSchemes = ApiAuth.Scheme, Roles = "Admin")]
     [HttpGet("stats")]
     public async Task<ActionResult<ClinicStatsDto>> GetStats()

@@ -24,7 +24,6 @@ public class HomeController : Controller
                     .ThenInclude(vs => vs.VetService)
             .FirstOrDefaultAsync();
 
-        // Eğer klinik kaydı yoksa yine de hizmet ve hekimleri doğrudan çek
         ViewBag.Services = clinic?.Services.OrderBy(s => s.Price).ToList()
             ?? await _context.VetServices.OrderBy(s => s.Price).ToListAsync();
 

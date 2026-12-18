@@ -21,7 +21,6 @@ public class AdminController : Controller
         _userManager = userManager;
     }
 
-    // GET: /Admin
     public async Task<IActionResult> Index(AppointmentStatus? status)
     {
         var clinic = await _context.Clinics.FirstOrDefaultAsync();
@@ -61,7 +60,6 @@ public class AdminController : Controller
         return View(model);
     }
 
-    // GET: /Admin/ClinicSettings
     public async Task<IActionResult> ClinicSettings()
     {
         var clinic = await _context.Clinics.FirstOrDefaultAsync();
@@ -72,7 +70,6 @@ public class AdminController : Controller
         return View(clinic);
     }
 
-    // POST: /Admin/ClinicSettings
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> ClinicSettings(Clinic model)
@@ -106,7 +103,6 @@ public class AdminController : Controller
         return RedirectToAction(nameof(ClinicSettings));
     }
 
-    // GET: /Admin/Services
     public async Task<IActionResult> Services()
     {
         var services = await _context.VetServices
@@ -118,13 +114,11 @@ public class AdminController : Controller
         return View(services);
     }
 
-    // GET: /Admin/CreateService
     public IActionResult CreateService()
     {
         return View(new AdminServiceViewModel());
     }
 
-    // POST: /Admin/CreateService
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateService(AdminServiceViewModel model)
@@ -155,7 +149,6 @@ public class AdminController : Controller
         return RedirectToAction(nameof(Services));
     }
 
-    // GET: /Admin/EditService/5
     public async Task<IActionResult> EditService(int id)
     {
         var service = await _context.VetServices.FindAsync(id);
@@ -174,7 +167,6 @@ public class AdminController : Controller
         return View(model);
     }
 
-    // POST: /Admin/EditService/5
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> EditService(int id, AdminServiceViewModel model)
@@ -199,7 +191,6 @@ public class AdminController : Controller
         return RedirectToAction(nameof(Services));
     }
 
-    // POST: /Admin/DeleteService/5
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteService(int id)
@@ -226,7 +217,6 @@ public class AdminController : Controller
         return RedirectToAction(nameof(Services));
     }
 
-    // GET: /Admin/Veterinarians
     public async Task<IActionResult> Veterinarians()
     {
         var vets = await _context.Veterinarians
@@ -240,7 +230,6 @@ public class AdminController : Controller
         return View(vets);
     }
 
-    // GET: /Admin/CreateVeterinarian
     public async Task<IActionResult> CreateVeterinarian()
     {
         var services = await _context.VetServices.OrderBy(s => s.Name).ToListAsync();
@@ -259,7 +248,6 @@ public class AdminController : Controller
         return View(model);
     }
 
-    // POST: /Admin/CreateVeterinarian
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> CreateVeterinarian(AdminVeterinarianCreateViewModel model)
@@ -316,7 +304,6 @@ public class AdminController : Controller
         _context.Veterinarians.Add(vet);
         await _context.SaveChangesAsync();
 
-        // Seçilen hizmetleri hekime ata
         var selectedServiceIds = model.AvailableServices
             .Where(s => s.IsSelected)
             .Select(s => s.ServiceId)
@@ -331,7 +318,6 @@ public class AdminController : Controller
             });
         }
 
-        // Varsayılan çalışma saatleri (Pazartesi - Cumartesi)
         DayOfWeek[] defaultWorkDays =
         [
             DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday,
@@ -356,7 +342,6 @@ public class AdminController : Controller
         return RedirectToAction(nameof(Veterinarians));
     }
 
-    // GET: /Admin/EditVeterinarian/5
     public async Task<IActionResult> EditVeterinarian(int id)
     {
         var vet = await _context.Veterinarians
@@ -390,7 +375,6 @@ public class AdminController : Controller
         return View(model);
     }
 
-    // POST: /Admin/EditVeterinarian/5
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> EditVeterinarian(int id, AdminVeterinarianEditViewModel model)
@@ -418,7 +402,6 @@ public class AdminController : Controller
             vet.User.FullName = vet.FullName;
         }
 
-        // Hizmet eşleştirmelerini güncelle
         _context.VeterinarianServices.RemoveRange(vet.VeterinarianServices);
 
         var selectedIds = model.AvailableServices
@@ -440,7 +423,6 @@ public class AdminController : Controller
         return RedirectToAction(nameof(Veterinarians));
     }
 
-    // POST: /Admin/DeleteVeterinarian/5
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> DeleteVeterinarian(int id)

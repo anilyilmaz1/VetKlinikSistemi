@@ -87,7 +87,6 @@ public class AccountController : Controller
 
         if (result.Succeeded)
         {
-            // DbInitializer.cs içindeki hasta sahibi rol adıyla aynı olmalıdır (örn: "PetOwner" veya "HastaSahibi")
             const string defaultRole = "PetOwner";
             if (await _roleManager.RoleExistsAsync(defaultRole))
             {
